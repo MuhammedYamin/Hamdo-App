@@ -4,12 +4,12 @@ import {
   ScrollView,
   Image,
   ImageBackground,
-  SafeAreaView,
   TouchableOpacity,
   Dimensions,
   Animated,
   ImageSourcePropType,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "react-native-linear-gradient";
 import { useNavigation } from '@react-navigation/native';
 import { HomeStackParamList } from "../../../navigation/types";
@@ -34,7 +34,7 @@ interface QuickLinkProps {
 
 
 type HomeScreenNavigationProp = CompositeNavigationProp<
-  NativeStackNavigationProp<HomeStackParamList, 'Home'>,
+  NativeStackNavigationProp<HomeStackParamList, 'HomeMain'>,
   BottomTabNavigationProp<MainTabParamList>
 >;
 
@@ -201,7 +201,9 @@ const HomeScreen: React.FC = () => {
                 </View>
 
                 <View className="w-1/2 p-1">
-                  <QuickLinkItem title="Qibla" img={require("../../../../assets/images/icons/qibla.webp")} />
+                  <QuickLinkItem title="Qibla" img={require("../../../../assets/images/icons/qibla.webp")}
+                  onPress={() => navigation.navigate('Qibla')}
+                  />
                 </View>
 
                 <View className="w-1/2 p-1">

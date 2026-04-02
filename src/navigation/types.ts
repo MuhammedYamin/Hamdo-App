@@ -19,7 +19,7 @@ export type MainTabParamList = {
 }
 
 export type HomeStackParamList = {
-    Home: undefined;
+    HomeMain: undefined;
     Qibla: undefined;
     Kithab: undefined;
     Prayer: undefined;

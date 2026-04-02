@@ -8,6 +8,7 @@ import PrayerScreen from '../screens/main/home/PrayerScreen';
 import CounterScreen from '../screens/main/home/CounterScreen';
 import { useTheme } from 'styled-components';
 import CalenderScreen from '../screens/main/home/CalenderScreen';
+import QiblaScreen from '../screens/main/home/QiblaScreen';
 
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -22,7 +23,7 @@ export default function HomeStack() {
       }}
     >
       <Stack.Screen
-        name="Home"
+        name="HomeMain"
         component={HomeScreen}
       />
 
@@ -40,6 +41,12 @@ export default function HomeStack() {
         name="Calender"
         component={CalenderScreen}
       />
+
+      <Stack.Screen
+        name="Qibla"
+        component={QiblaScreen}
+      />
+
     </Stack.Navigator>
   );
 }

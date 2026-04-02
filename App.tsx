@@ -6,6 +6,8 @@ import AuthNavigator from "./src/navigation/AuthStack";
 import TabNavigator from "./src/navigation/MainStack";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { mmkvPersister } from './src/api/persister';
 
 
 const Stack = createNativeStackNavigator();
@@ -13,8 +15,10 @@ const Stack = createNativeStackNavigator();
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 2, // Industry standard: retry failed requests twice
-      staleTime: 1000 * 60 * 5, // Data stays "fresh" for 5 minutes
+      gcTime: 1000 * 60 * 60 * 24 * 7, // Keep data for 7 days
+      staleTime: 1000 * 60 * 60 * 24, // Consider data fresh for 24 hours
+      retry: 2, // Retry twice before showing offline status
+      networkMode: 'offlineFirst', // CRITICAL: Tells RQ to show cache even if offline
     },
   },
 });
@@ -26,17 +30,20 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
-      <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {isAuthenticated ? (
-            <Stack.Screen name="AppMain" component={TabNavigator} />
-          ) : (
-            <Stack.Screen name="AuthFlow" component={AuthNavigator} />
-          )}
-        </Stack.Navigator>
-      </NavigationContainer>
-      </QueryClientProvider>
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={{ persister: mmkvPersister }}
+      >
+        <NavigationContainer>
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            {isAuthenticated ? (
+              <Stack.Screen name="AppMain" component={TabNavigator} />
+            ) : (
+              <Stack.Screen name="AuthFlow" component={AuthNavigator} />
+            )}
+          </Stack.Navigator>
+        </NavigationContainer>
+      </PersistQueryClientProvider>
     </GestureHandlerRootView>
   );
 }

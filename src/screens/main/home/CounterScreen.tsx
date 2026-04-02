@@ -19,6 +19,8 @@ import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import Sound from 'react-native-sound';
 import Svg, { Defs, RadialGradient, Stop, Circle } from "react-native-svg";
 
+import { useSettings } from "../../../utils/useSettings";
+
 
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -33,7 +35,6 @@ interface AdhkarItem {
 export default function CounterScreen() {
     const navigation = useNavigation();
     const scrollY = useRef(new Animated.Value(0)).current;
-    const [count, setCount] = useState(0);
     const [maxCount, setMaxCount] = useState("100");
     const [bgImage, setBgImage] = useState(require("../../../../assets/images/ziker_bg.webp"));
     const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -46,11 +47,6 @@ export default function CounterScreen() {
         { id: 6, img: require('../../../../assets/images/ball6.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
         { id: 7, img: require('../../../../assets/images/ball7.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
     ];
-    const [selectedTheme, setSelectedTheme] = useState(themes[0]);
-
-    const decrement = () => setCount(prev => (prev > 0 ? prev - 1 : 0));
-    const reset = () => setCount(0);
-
     // adhkar menu
     const adhkarList: AdhkarItem[] = [
         { id: 1, english: "Sallallahu Ala Muhammad\nSallallahu Alaihi Wasallam", arabic: "صلى الله على محمد صلى الله عليه وسلم" },
@@ -67,8 +63,26 @@ export default function CounterScreen() {
         { id: 12, english: "Hasbiyallahu La Ilaha Illa Huwa", arabic: "حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ" },
 
     ];
+    const {
+        count,
+        setCount,
+        theme: selectedTheme,
+        setTheme: setSelectedTheme,
+        adhkar: selectedAdhkar,
+        setAdhkar: setSelectedAdhkar,
+        soundEnabled: isSoundEnabled,
+        setSoundEnabled: setIsSoundEnabled,
+    } = useSettings(themes, adhkarList);
+
+    const decrement = () => {
+        const newCount = Math.max(0, count - 1);
+        setCount(newCount);
+    };
+    const reset = () => {
+        setCount(0);
+    };
+
     const [modalVisible, setModalVisible] = useState(false);
-    const [selectedAdhkar, setSelectedAdhkar] = useState<AdhkarItem>(adhkarList[0]);
 
     const handleSelect = (item: AdhkarItem) => {
         setSelectedAdhkar(item);
@@ -82,7 +96,6 @@ export default function CounterScreen() {
         ignoreAndroidSystemSettings: false,
     };
     const [isVibrateEnabled, setIsVibrateEnabled] = useState(true);
-    const [isSoundEnabled, setIsSoundEnabled] = useState(true);
 
     Sound.setCategory('Playback');
     const [clickSound, setClickSound] = useState<Sound | null>(null);
@@ -111,7 +124,6 @@ export default function CounterScreen() {
     // The Trigger Function
     const handleIncrement = () => {
         setCount(prev => prev + 1);
-        pulseValue.setValue(1);
 
         Animated.parallel([
             Animated.sequence([
@@ -124,6 +136,7 @@ export default function CounterScreen() {
                 useNativeDriver: true,
             })
         ]).start(() => swirlValue.setValue(0));
+
         // 2. Handle Haptics
         if (isVibrateEnabled) {
             ReactNativeHapticFeedback.trigger("impactLight", options);
@@ -192,14 +205,6 @@ export default function CounterScreen() {
             },
         })
     ).current;
-
-
-    // Interpolate the rotation
-    const swirlRotate = swirlValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['0deg', '360deg']
-    });
-
 
 
     // Set Count reached logic
@@ -533,7 +538,9 @@ export default function CounterScreen() {
                                             {themes.map((item, index) => (
                                                 <TouchableOpacity
                                                     key={index}
-                                                    onPress={() => setSelectedTheme(item)}
+                                                    onPress={() =>
+                                                        setSelectedTheme(item)
+                                                    }
                                                     style={{
                                                         borderColor: selectedTheme.id === item.id ? item.glow1 : 'transparent',
                                                         borderWidth: 2,

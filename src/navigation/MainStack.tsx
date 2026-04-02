@@ -134,7 +134,8 @@ export default function MainStack() {
           "Prayer",
           "Counter",
           "Settings",
-          "Calender"
+          "Calender",
+          "Qibla"
         ];
 
         if (hideTabScreens.includes(routeName)) {
