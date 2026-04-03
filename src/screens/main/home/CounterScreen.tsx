@@ -1,6 +1,5 @@
 import {
     View,
-    Text,
     Dimensions,
     ImageBackground,
     Animated,
@@ -17,7 +16,9 @@ import { useRef, useState, useEffect } from "react";
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import Sound from 'react-native-sound';
+import Text from '../../../components/TextWrapper';
 import Svg, { Defs, RadialGradient, Stop, Circle } from "react-native-svg";
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useSettings } from "../../../utils/useSettings";
 
@@ -319,7 +320,8 @@ export default function CounterScreen() {
 
 
             {/* 2. FIXED HEADER */}
-            <View className="flex-row justify-between items-center px-6 pt-3 pb-5 mt-10">
+            <SafeAreaView className="flex-1">
+            <View className="flex-row justify-between items-center px-6  mb-9 mt-10 ">
                 <View className="flex-row items-center">
                     <TouchableOpacity onPress={() => navigation.goBack()} className="w-10 h-10 bg-white/20 rounded-full items-center justify-center">
                         <Icon name="arrow-left" size={20} color="white" />
@@ -564,6 +566,7 @@ export default function CounterScreen() {
                     </Pressable>
                 </View>
             </View>
+            </SafeAreaView>
         </View>
     );
 }

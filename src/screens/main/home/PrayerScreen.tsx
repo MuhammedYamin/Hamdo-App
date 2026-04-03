@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { View, SafeAreaView, TouchableOpacity, Image, Animated, Dimensions, ImageBackground, Easing } from 'react-native';
+import { View, TouchableOpacity, Image, Animated, Dimensions, ImageBackground, Easing } from 'react-native';
 import { LinearGradient } from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -7,6 +7,8 @@ import Svg, { Path, Defs, Stop, LinearGradient as SvgLinearGradient, G } from "r
 import ViewShot from "react-native-view-shot";
 import Share from 'react-native-share';
 import Text from '../../../components/TextWrapper'
+import { SafeAreaView } from 'react-native-safe-area-context';
+
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const MIN_CARD_HEIGHT = SCREEN_HEIGHT - 120;
@@ -133,7 +135,8 @@ const PrayerScreen = () => {
             />
 
             {/* 2. FIXED HEADER */}
-            <View className="flex-row justify-between items-center px-6 pt-3 pb-5 mt-10">
+            <SafeAreaView className="flex-1">
+            <View className="flex-row justify-between items-center px-6 mb-9 mt-10">
 
                 <View className="flex-row items-center">
                     <TouchableOpacity
@@ -143,9 +146,7 @@ const PrayerScreen = () => {
                         <Icon name="arrow-left" size={24} color="white" />
                     </TouchableOpacity>
 
-                    <View className="ml-4">
-                        <Text className="text-white text-xl font-bold">Prayer time</Text>
-                    </View>
+
                 </View>
 
                 <View className="flex-row items-center">
@@ -416,7 +417,7 @@ const PrayerScreen = () => {
                     </View>
                 </Animated.ScrollView>
             </View>
-
+                                                </SafeAreaView>
         </View>
 
     );

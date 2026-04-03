@@ -108,9 +108,7 @@ const HomeScreen: React.FC = () => {
           { useNativeDriver: true }
         )}
       >
-        {/* INDEX 0: HEADER + BANNER SECTION */}
-        <View>
-          <LinearGradient
+        <LinearGradient
             colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
             locations={[0, 0.3, 0.6, 1]}
             start={{ x: 0, y: 0 }}
@@ -121,9 +119,13 @@ const HomeScreen: React.FC = () => {
               height: 450 
             }}
           />
+        {/* INDEX 0: HEADER + BANNER SECTION */}
+        <SafeAreaView className="flex-1">
+        <View>
+          
 
-          {/* HEADER (Now scrolls) */}
-          <SafeAreaView className="px-6 pt-8  mt-5 flex-row justify-between items-center">
+          {/* HEADER  */}
+          <View className="px-6 mt-5 flex-row justify-between items-center">
             <TouchableOpacity onPress={() => navigation.navigate("Profile")}>
               <Image
                 source={require("../../../../assets/images/avatar.webp")}
@@ -141,12 +143,11 @@ const HomeScreen: React.FC = () => {
                 resizeMode="contain"
               />
             </View>
-          </SafeAreaView>
+          </View>
 
           {/* BANNER */}
           <Animated.View
             style={{ opacity: bannerOpacity, transform: [{ translateY: bannerTranslate }] }}
-            className="mb-2"
           >
             <ScrollView
               ref={bannerScrollRef}
@@ -164,13 +165,13 @@ const HomeScreen: React.FC = () => {
               }}
             >
               {banners.map((img, i) => (
-                <TouchableOpacity key={i} style={{ width: CARD_WIDTH, marginRight: SPACING }}>
+                <TouchableOpacity key={i} style={{ width: CARD_WIDTH, marginRight: SPACING }} className="bottom-[-5px]" >
                   <Image source={img} resizeMode="contain" className="h-44 rounded-[40px]" style={{ width: "100%" }} />
                 </TouchableOpacity>
               ))}
             </ScrollView>
 
-            <View className="flex-row justify-center items-center mb-8">
+            <View className="flex-row justify-center items-center mb-3">
               {banners.map((_, i) => (
                 <View key={i} className={`h-2 rounded-full mx-1 ${i === index ? "w-6 bg-[#00B761]" : "w-2 bg-gray-300"}`} />
               ))}
@@ -427,6 +428,7 @@ const HomeScreen: React.FC = () => {
             </TouchableOpacity>
           </LinearGradient>
         </View>
+        </SafeAreaView>
       </Animated.ScrollView>
     </View>
   );
