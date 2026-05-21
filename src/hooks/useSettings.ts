@@ -1,4 +1,4 @@
-// Custom hook to manage settings with auto-saving to storage
+// Custom hook to manage counter (tasbih) settings with auto-saving to storage 
 
 import { useEffect, useState } from 'react';
 import {

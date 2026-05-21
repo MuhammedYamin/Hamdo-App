@@ -189,13 +189,14 @@ export default function QiblaScreen() {
             {/* Header */}
             <SafeAreaView className="flex-1">
 
-                <View className="flex-row justify-between items-center px-6  mb-9 mt-10">
+                <View className="flex-row justify-between items-center px-6  mb-9 mt-8">
                     <TouchableOpacity
                         onPress={() => navigation?.canGoBack() && navigation.goBack()}
                         className="w-10 h-10 bg-white/20 rounded-full items-center justify-center"
                     >
                         <Icon name="arrow-left" size={20} color="white" />
                     </TouchableOpacity>
+                    
                     <TouchableOpacity
                         onPress={() => setShowCalibration(true)}
                         className="w-10 h-10 bg-white/20 rounded-full items-center justify-center"

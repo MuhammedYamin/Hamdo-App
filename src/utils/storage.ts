@@ -8,9 +8,7 @@ export const mmkv = new MMKV({
 // Memory fallback for edge cases
 const memoryStorage: Record<string, any> = {};
 
-/**
- * Clean Wrapper for App Logic
- */
+
 export const storage = {
   set: (key: string, value: string | number | boolean) => {
     try {
@@ -55,7 +53,116 @@ const KEYS = {
   THEME: 'selected_theme',
   ADHKAR: 'selected_adhkar',
   SOUND: 'sound_enabled',
+  PRAYER_MADHAB: 'prayer_madhab',
+  PRAYER_METHOD: 'prayer_method',
+  PRAYER_OFFSETS: 'prayer_offsets',
+  PRAYER_TIMEZONE: 'prayer_timezone',
+  PRAYER_LATITUDE: 'prayer_latitude',
+  PRAYER_LONGITUDE: 'prayer_longitude',
+  PRAYER_LOCATION_NAME: 'prayer_location_name',
+  REGIONAL_COUNTRY: 'regional_country',
+  REGIONAL_STATE: 'regional_state',
+  REGIONAL_DISTRICT: 'regional_district',
+  REGIONAL_ENABLED: 'regional_enabled',
 };
+
+//  Type-Safe Parameter Enums
+export enum JuristicMethod {
+  STANDARD = 0, // Shafi'i, Maliki, Hanbali
+  HANAFI = 1,   // Hanafi
+}
+
+export enum CalculationMethod {
+  'University of Islamic Sciences, Karachi' = 'KARACHI',
+  'Umm Al-Qura University, Makkah' = 'UMM_AL_QURA',
+  'Muslim World League' = 'MWL',
+  'Islamic Society of North America' = 'ISNA',
+  'Egyptian General Authority of Survey' = 'EGYPT',
+  'Turkish Directorate of Religious Affairs' = 'DIYANET',
+  'Majlis Ugama Islam Singapura' = 'SINGAPORE',
+  'Dubai Islamic Affairs and Charitable Activities Department' = 'DUBAI',
+  'Ministry of Endowments and Islamic Affairs, Qatar' = 'QATAR',
+  'Ministry of Awqaf and Islamic Affairs, Kuwait' = 'KUWAIT',
+}
+
+export interface ManualOffsets {
+  fajr: number;
+  sunrise: number;
+  dhuhr: number;
+  asr: number;
+  maghrib: number;
+  isha: number;
+}
+
+export interface RegionalLocationSettings {
+  enabled: boolean;
+  country: string;
+  state: string;
+  district: string;
+}
+
+//  Default fallbacks Tailored for global stability
+const DEFAULT_OFFSETS: ManualOffsets = { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
+
+// Regional defaults Fallback to a central location if no regional data is set
+export const getRegionalLocationSettings = (): RegionalLocationSettings => {
+  return {
+    enabled: storage.getBoolean(KEYS.REGIONAL_ENABLED) ?? false,
+    country: storage.getString(KEYS.REGIONAL_COUNTRY) || '',
+    state: storage.getString(KEYS.REGIONAL_STATE) || '',
+    district: storage.getString(KEYS.REGIONAL_DISTRICT) || '',
+  };
+};
+
+export const saveRegionalLocationSettings = (settings: RegionalLocationSettings) => {
+  storage.set(KEYS.REGIONAL_ENABLED, settings.enabled);
+  storage.set(KEYS.REGIONAL_COUNTRY, settings.country);
+  storage.set(KEYS.REGIONAL_STATE, settings.state);
+  storage.set(KEYS.REGIONAL_DISTRICT, settings.district);
+};
+
+// Exposed Core Getters & Setters
+export const getPrayerMadhab = (): JuristicMethod =>
+  (storage.getNumber(KEYS.PRAYER_MADHAB) as JuristicMethod) ?? JuristicMethod.STANDARD;
+
+export const savePrayerMadhab = (value: JuristicMethod) =>
+  storage.set(KEYS.PRAYER_MADHAB, value);
+
+export const getPrayerMethod = (): CalculationMethod =>
+  (storage.getString(KEYS.PRAYER_METHOD) as CalculationMethod) || CalculationMethod['University of Islamic Sciences, Karachi'];
+
+export const savePrayerMethod = (value: CalculationMethod) =>
+  storage.set(KEYS.PRAYER_METHOD, value);
+
+export const getPrayerOffsets = (): ManualOffsets => {
+  const value = storage.getString(KEYS.PRAYER_OFFSETS);
+  return value ? JSON.parse(value) : DEFAULT_OFFSETS;
+};
+
+export const savePrayerOffsets = (offsets: ManualOffsets) => {
+  storage.set(KEYS.PRAYER_OFFSETS, JSON.stringify(offsets));
+};
+
+export const getPrayerTimezone = (): string => 
+  storage.getString(KEYS.PRAYER_TIMEZONE) || 'Asia/Kolkata'; 
+
+export const savePrayerTimezone = (tz: string) => 
+  storage.set(KEYS.PRAYER_TIMEZONE, tz);
+
+export const getPrayerCoordinates = (): { latitude: number; longitude: number; cityName: string } => {
+  return {
+    latitude: storage.getNumber(KEYS.PRAYER_LATITUDE) ?? 13.0827, 
+    longitude: storage.getNumber(KEYS.PRAYER_LONGITUDE) ?? 80.2707,
+    cityName: storage.getString(KEYS.PRAYER_LOCATION_NAME) || 'Kota Padukare',
+  };
+};
+
+export const savePrayerCoordinates = (lat: number, lng: number, cityName: string) => {
+  storage.set(KEYS.PRAYER_LATITUDE, lat);
+  storage.set(KEYS.PRAYER_LONGITUDE, lng);
+  storage.set(KEYS.PRAYER_LOCATION_NAME, cityName);
+};
+
 
 // hijri offset
 export const getHijriOffset = (): number =>
@@ -89,6 +196,6 @@ export const getAdhkar = () => {
 
 // counter sound enabled
 export const getSoundEnabled = (): boolean =>
-  storage.getBoolean?.(KEYS.SOUND) ?? true; // default ON
+  storage.getBoolean?.(KEYS.SOUND) ?? true;
 export const saveSoundEnabled = (value: boolean) =>
   storage.set(KEYS.SOUND, value);

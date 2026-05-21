@@ -20,11 +20,12 @@ import Text from '../../../components/TextWrapper';
 import Svg, { Defs, RadialGradient, Stop, Circle } from "react-native-svg";
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useSettings } from "../../../utils/useSettings";
+import { useSettings } from "../../../hooks/useSettings";
 
 
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const isSmallScreen = SCREEN_HEIGHT < 700;
 
 interface AdhkarItem {
     id: number;
@@ -321,7 +322,7 @@ export default function CounterScreen() {
 
             {/* 2. FIXED HEADER */}
             <SafeAreaView className="flex-1">
-            <View className="flex-row justify-between items-center px-6  mb-9 mt-10 ">
+            <View className="flex-row justify-between items-center px-6  mb-9 mt-8">
                 <View className="flex-row items-center">
                     <TouchableOpacity onPress={() => navigation.goBack()} className="w-10 h-10 bg-white/20 rounded-full items-center justify-center">
                         <Icon name="arrow-left" size={20} color="white" />
@@ -358,214 +359,217 @@ export default function CounterScreen() {
             </View>
 
 
-            {/* 3. CONTENT */}
-            <View className="flex-1">
-                <View className="bg-white flex-1 rounded-t-[40px] overflow-hidden">
-                    <Pressable onPress={handleIncrement} className="flex-1">
-                        <ImageBackground
-                            source={bgImage}
-                            resizeMode="cover"
-                            className="flex-1 w-full px-6 pt-8"
-                            imageStyle={{ opacity: 1 }}
-                        >
+           <View className="flex-1">
+            <View className="bg-white flex-1 rounded-t-[40px] overflow-hidden">
+                <Pressable onPress={handleIncrement} className="flex-1">
+                    <ImageBackground
+                        source={bgImage}
+                        resizeMode="cover"
+                        // Using dynamic padding based on screen size
+                        className={`flex-1 w-full px-6 ${isSmallScreen ? 'pt-4 pb-4' : 'pt-6 pb-6'} justify-between`}
+                        imageStyle={{ opacity: 1 }}
+                    >
+                        {/* 1. TOP CONTROLS SECTION */}
+                        <View className={isSmallScreen ? "gap-2" : "gap-3"}>
+                            {/* Set Value & Reset Box */}
                             <Pressable
                                 onPress={(e) => e.stopPropagation()}
-                                className="bg-gray-50/50 rounded-2xl p-4 flex-row items-center justify-between border border-gray-100 mb-4"
+                                className="bg-gray-50/50 rounded-2xl p-3 flex-row items-center justify-between border border-gray-100"
                             >
                                 <View className="flex-row items-center">
                                     <Text className="text-gray-600 text-sm font-medium">Set value: </Text>
                                     <TextInput
-                                        className="text-black text-xl font-bold p-0 min-w-[50px]"
+                                        className="text-black text-lg font-bold p-0 min-w-[50px]"
                                         keyboardType="numeric"
                                         value={maxCount}
                                         onChangeText={setMaxCount}
                                     />
                                 </View>
 
-                                <View className="flex-row gap-9">
+                                <View className="flex-row gap-6">
                                     <TouchableOpacity onPress={(e) => { e.stopPropagation(); decrement(); }}>
-                                        <Icon name="minus" size={25} color="black" />
+                                        <Icon name="minus" size={22} color="black" />
                                     </TouchableOpacity>
 
                                     <TouchableOpacity onPress={reset}>
-                                        <Icon name="reload" size={25} color="black" />
+                                        <Icon name="reload" size={22} color="black" />
                                     </TouchableOpacity>
                                 </View>
                             </Pressable>
-
 
                             {/* 2. PRAYER BOX */}
                             <Pressable
                                 onPress={(e) => e.stopPropagation()}
-                                className="bg-gray-50/50 rounded-2xl p-4 flex-row justify-between items-center border border-gray-100"
+                                className="bg-gray-50/50 rounded-2xl p-3.5 flex-row justify-between items-center border border-gray-100"
                             >
-                                <View className="flex-1 mr-4">
-                                    <Text className="text-gray-800 text-2xl font-medium">
+                                <View className="flex-1 mr-3">
+                                    <Text className={`text-gray-800 font-medium ${isSmallScreen ? 'text-xl' : 'text-2xl'}`}>
                                         {selectedAdhkar.arabic}
                                     </Text>
-                                    <Text className="text-gray-800 text-sm font-medium">
+                                    <Text className="text-gray-800 text-xs font-medium mt-0.5">
                                         {selectedAdhkar.english}
                                     </Text>
                                 </View>
-                                <View className="top-2">
-                                    <TouchableOpacity
-                                        onPress={() => setModalVisible(true)}
-                                        className="bg-[#34A853] px-6 py-1.5 rounded-full mb-2"
-                                    >
-                                        <Text className="text-white font-bold">Adhkar</Text>
-                                    </TouchableOpacity>
-                                </View>
+                                <TouchableOpacity
+                                    onPress={() => setModalVisible(true)}
+                                    className="bg-[#34A853] px-4 py-1.5 rounded-full"
+                                >
+                                    <Text className="text-white text-xs font-bold">Adhkar</Text>
+                                </TouchableOpacity>
                             </Pressable>
+                        </View>
 
-                            {/* Adhkar modal */}
-
-                            <Modal
-                                transparent={true}
-                                visible={modalVisible}
-                                animationType="none"
-                                onRequestClose={() => setModalVisible(false)}
+                        {/* 2. MIDDLE INTERACTIVE COUNTER AREA */}
+                        {/* flex-1 distribution scales space dynamically between top controls and theme bar */}
+                        <View className="flex-1 justify-center items-center my-2">
+                            {/* Dynamic text size scaling */}
+                            <Text
+                                className="font-black text-gray-800 interpretation-none"
+                                style={{ 
+                                    fontSize: isSmallScreen ? 85 : 110,
+                                    includeFontPadding: false,
+                                    lineHeight: isSmallScreen ? 95 : 120
+                                }}
                             >
-                                <View className="flex-1 justify-end">
-                                    <Animated.View
-                                        style={{ opacity: backdropOpacity }}
-                                        className="absolute inset-0 bg-black/50"
-                                    >
-                                        <Pressable className="flex-1" onPress={() => setModalVisible(false)} />
-                                    </Animated.View>
+                                {count}
+                            </Text>
 
-                                    <Animated.View
+                            {/* Main Animated Counter Ball */}
+                            <Pressable 
+                                onPress={() => {
+                                    bounceBall();
+                                    handleIncrement();
+                                }}
+                                className="items-center justify-center"
+                            >
+                                <Animated.View
+                                    style={{
+                                        transform: [{ scale: scaleAnim }],
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                    }}
+                                >
+                                    {/* Decreased sizes structurally to yield maximum container clearance */}
+                                    <View
                                         style={{
-                                            transform: [{ translateY: panY }],
-                                            shadowColor: "#000",
-                                            shadowOffset: { width: 0, height: -4 },
-                                            shadowOpacity: 0.1,
-                                            shadowRadius: 10,
-                                            elevation: 20,
+                                            width: isSmallScreen ? 180 : 220,
+                                            height: isSmallScreen ? 180 : 220,
+                                            borderRadius: isSmallScreen ? 90 : 110,
+                                            overflow: "hidden",
+                                            backgroundColor: "white",
+                                            elevation: 4,
+                                            shadowColor: '#000',
+                                            shadowOffset: { width: 0, height: 2 },
+                                            shadowOpacity: 0.15,
+                                            shadowRadius: 3,
                                         }}
-                                        className="bg-white rounded-t-[40px] p-6 pb-10 max-h-[80%] w-full"
                                     >
-                                        <View
-                                            {...panResponder.panHandlers}
-                                            className="w-full items-center py-4 -mt-2"
-                                        >
-                                            <View className="w-12 h-1.5 bg-gray-300 rounded-full" />
-                                        </View>
+                                        <ImageBackground
+                                            source={selectedTheme.img}
+                                            style={{ width: "100%", height: "100%" }}
+                                            resizeMode="cover"
+                                        />
+                                    </View>
+                                </Animated.View>
+                            </Pressable>
+                        </View>
 
-                                        <Text className="text-xl font-bold mb-4 text-center">Select Adhkar</Text>
-
-                                        <ScrollView
-                                            showsVerticalScrollIndicator={false}
-                                            overScrollMode="never"
-                                            bounces={false}
-                                        >
-                                            {adhkarList.map((item) => (
-                                                <TouchableOpacity
-                                                    key={item.id}
-                                                    onPress={() => handleSelect(item)}
-                                                    activeOpacity={0.7}
-                                                    className={`p-4 mb-3 rounded-2xl border ${selectedAdhkar.id === item.id
-                                                        ? 'bg-green-50 border-green-500'
-                                                        : 'bg-gray-50 border-gray-100'
-                                                        }`}
-                                                >
-                                                    <Text className="text-right text-lg text-green-800 mb-1">{item.arabic}</Text>
-                                                    <Text className="text-left text-gray-600 text-sm font-medium">{item.english}</Text>
-                                                </TouchableOpacity>
-                                            ))}
-                                        </ScrollView>
-                                    </Animated.View>
-                                </View>
-                            </Modal>
-
-                            <View className="flex-row mt-3 gap-3">
-
-                            </View>
-
-                            <View className="flex-1 justify-between py-8">
-
-                                {/* 1. TOP SECTION: Counter Number */}
-                                <View className="items-center -mt-2">
-                                    <Text
-                                        className="text-[120px] font-black text-gray-800"
-                                        style={{ includeFontPadding: false }}
-                                    >
-                                        {count}
-                                    </Text>
-                                </View>
-
-                                {/* animated ball */}
-                                <View style={{ alignItems: "center", justifyContent: "center" }}>
-
-                                    <Pressable onPress={() => {
-                                        bounceBall();
-                                        handleIncrement();
-                                    }}>
-                                        <Animated.View
+                        {/* 3. BOTTOM SECTION: Theme Selector */}
+                        <View className="w-full">
+                            <Pressable
+                                onPress={(e) => e.stopPropagation()}
+                                className="bg-gray-50/80 rounded-[30px] px-4 py-2.5 border border-gray-100 shadow-sm"
+                            >
+                                <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={{ gap: 10, alignItems: 'center' }}
+                                >
+                                    {themes.map((item, index) => (
+                                        <TouchableOpacity
+                                            key={index}
+                                            onPress={() => setSelectedTheme(item)}
                                             style={{
-                                                transform: [{ scale: scaleAnim }],
-                                                alignItems: "center",
-                                                justifyContent: "center",
+                                                borderColor: selectedTheme.id === item.id ? item.glow1 : 'transparent',
+                                                borderWidth: 2,
+                                                padding: 2
                                             }}
+                                            className="w-12 h-12 rounded-full overflow-hidden"
                                         >
-                                            <View
-                                                style={{
-                                                    width: 260,
-                                                    height: 260,
-                                                    borderRadius: 130,
-                                                    overflow: "hidden",
-                                                    backgroundColor: "white",
-                                                }}
-                                            >
-                                                <ImageBackground
-                                                    source={selectedTheme.img}
-                                                    style={{ width: "100%", height: "100%" }}
-                                                    resizeMode="cover"
-                                                />
-                                            </View>
-                                        </Animated.View>
-                                    </Pressable>
+                                            <ImageBackground
+                                                source={item.img}
+                                                className="flex-1 rounded-full overflow-hidden"
+                                            />
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                            </Pressable>
+                        </View>
 
-                                </View>
-                                {/* 3. BOTTOM SECTION: Theme Selector */}
-                                <View className="px-6  mt-3 mb-0">
-                                    <Pressable
-
-                                        onPress={(e) => e.stopPropagation()}
-                                        className="bg-gray-50/80 rounded-[40px] px-4 py-3 border border-gray-100 shadow-sm">
-                                        <ScrollView
-                                            horizontal
-                                            showsHorizontalScrollIndicator={false}
-                                            contentContainerStyle={{ gap: 12, alignItems: 'center' }}
-                                        >
-                                            {themes.map((item, index) => (
-                                                <TouchableOpacity
-                                                    key={index}
-                                                    onPress={() =>
-                                                        setSelectedTheme(item)
-                                                    }
-                                                    style={{
-                                                        borderColor: selectedTheme.id === item.id ? item.glow1 : 'transparent',
-                                                        borderWidth: 2,
-                                                        padding: 3
-                                                    }}
-                                                    className="w-14 h-14 rounded-full overflow-hidden p-0.5"
-                                                >
-                                                    <ImageBackground
-                                                        source={item.img}
-                                                        className="flex-1 rounded-full overflow-hidden"
-                                                    />
-                                                </TouchableOpacity>
-                                            ))}
-                                        </ScrollView>
-                                    </Pressable>
-                                </View>
-
-                            </View>
-
-                        </ImageBackground>
-                    </Pressable>
-                </View>
+                    </ImageBackground>
+                </Pressable>
             </View>
+
+            {/* ADHKAR MODAL */}
+            <Modal
+                transparent={true}
+                visible={modalVisible}
+                animationType="none"
+                onRequestClose={() => setModalVisible(false)}
+            >
+                <View className="flex-1 justify-end">
+                    <Animated.View
+                        style={{ opacity: backdropOpacity }}
+                        className="absolute inset-0 bg-black/50"
+                    >
+                        <Pressable className="flex-1" onPress={() => setModalVisible(false)} />
+                    </Animated.View>
+
+                    <Animated.View
+                        style={{
+                            transform: [{ translateY: panY }],
+                            shadowColor: "#000",
+                            shadowOffset: { width: 0, height: -4 },
+                            shadowOpacity: 0.1,
+                            shadowRadius: 10,
+                            elevation: 20,
+                        }}
+                        className="bg-white rounded-t-[40px] p-6 pb-10 max-h-[80%] w-full"
+                    >
+                        <View
+                            {...panResponder.panHandlers}
+                            className="w-full items-center py-4 -mt-2"
+                        >
+                            <View className="w-12 h-1.5 bg-gray-300 rounded-full" />
+                        </View>
+
+                        <Text className="text-xl font-bold mb-4 text-center">Select Adhkar</Text>
+
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            overScrollMode="never"
+                            bounces={false}
+                        >
+                            {adhkarList.map((item) => (
+                                <TouchableOpacity
+                                    key={item.id}
+                                    onPress={() => handleSelect(item)}
+                                    activeOpacity={0.7}
+                                    className={`p-4 mb-3 rounded-2xl border ${
+                                        selectedAdhkar.id === item.id
+                                            ? 'bg-green-50 border-green-500'
+                                            : 'bg-gray-50 border-gray-100'
+                                    }`}
+                                >
+                                    <Text className="text-right text-lg text-green-800 mb-1">{item.arabic}</Text>
+                                    <Text className="text-left text-gray-600 text-sm font-medium">{item.english}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+                    </Animated.View>
+                </View>
+            </Modal>
+        </View>
             </SafeAreaView>
         </View>
     );

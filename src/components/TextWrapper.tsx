@@ -20,6 +20,7 @@ interface AppTextProps extends TextProps {
   variant?: Variant;
   arabic?: boolean;
   style?: StyleProp<TextStyle>;
+  className?: string;
 }
 
 const poppinsMap: Record<Variant, string> = {

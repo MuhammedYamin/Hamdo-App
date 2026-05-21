@@ -8,6 +8,7 @@ import {
   Dimensions,
   Animated,
   ImageSourcePropType,
+  StatusBar,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "react-native-linear-gradient";
@@ -18,6 +19,10 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { CompositeNavigationProp } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import Text from '../../../components/TextWrapper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTodayHijri } from '../../../hooks/useTodayHijri'; // Adjust path
+
+
 
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = width - 60; // Slightly smaller to show the next/prev cards
@@ -66,6 +71,8 @@ const HomeScreen: React.FC = () => {
   const [index, setIndex] = useState<number>(0);
   const [topOffersIndex, setTopOffersIndex] = useState<number>(0);
   const navigation = useNavigation<HomeScreenNavigationProp>();
+    const insets = useSafeAreaInsets();
+
 
 
 
@@ -95,13 +102,20 @@ const HomeScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, [index]);
 
+// Fetch today's Hijri date using the custom hook
+  const { day, monthName, year } = useTodayHijri();
+
   return (
     <View className="flex-1 bg-white">
-      {/* The LinearGradient must now move inside the ScrollView to scroll away */}
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="transparent"
+        translucent={true}
+      />
+
       <Animated.ScrollView
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        // This prop makes the QuickLinksItem container stick to the top
         contentContainerStyle={{ paddingBottom: 40 }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -120,12 +134,11 @@ const HomeScreen: React.FC = () => {
             }}
           />
         {/* INDEX 0: HEADER + BANNER SECTION */}
-        <SafeAreaView className="flex-1">
         <View>
           
 
           {/* HEADER  */}
-          <View className="px-6 mt-5 flex-row justify-between items-center">
+          <View className="px-6 mt-12 flex-row justify-between items-center">
             <TouchableOpacity onPress={() => navigation.navigate("Profile")}>
               <Image
                 source={require("../../../../assets/images/avatar.webp")}
@@ -231,39 +244,38 @@ const HomeScreen: React.FC = () => {
         <View className="px-5 bg-white">
 
           {/* CALENDAR */}
-          <View className="mb-6 ">
-            <TouchableOpacity
-            onPress={() => navigation.navigate('Calender')}
-            >
-            <ImageBackground
-              source={require("../../../../assets/images/calender_bg.webp")}
-              className="w-full h-52 rounded-3xl overflow-hidden p-6 justify-center"
-              imageStyle={{ borderRadius: 24 }}
-            >
-              <Text className="text-white/80 text-sm">
-                Islamic calendar
+         <View className="mb-6">
+      <TouchableOpacity onPress={() => navigation.navigate('Calender')}>
+        <ImageBackground
+          source={require("../../../../assets/images/calender_bg.webp")}
+          className="w-full h-52 rounded-3xl overflow-hidden p-6 justify-center"
+          imageStyle={{ borderRadius: 24 }}
+        >
+          <Text className="text-white/80 text-sm font-medium tracking-wide">
+            Islamic Calendar
+          </Text>
+          
+          <View className="flex-row items-baseline mt-2">
+            {/* Dynamic Day Output */}
+            <Text variant="bold" className="text-white text-7xl font-black tracking-tighter">
+              {day}
+            </Text>
+            
+            <View className="ml-4 justify-center">
+              {/* Dynamic Year Output */}
+              <Text variant="semibold" className="text-white/90 text-sm font-bold uppercase tracking-wider">
+                {year}
               </Text>
-
-              <View className="flex-row items-baseline mt-2">
-
-                <Text variant="bold" className="text-white text-8xl font-black">
-                  28
-                </Text>
-
-                <View className="ml-4">
-                  <Text variant="semibold" className="text-white text-xl font-bold">
-                    1446 AH
-                  </Text>
-
-                  <Text variant="semibold" className="text-white text-2xl">
-                    Dhu'l-Hijjah
-                  </Text>
-                </View>
-
-              </View>
-            </ImageBackground>
-            </TouchableOpacity>
+              
+              {/* Dynamic Hijri Month Name */}
+              <Text variant="semibold" className="text-white text-2xl font-bold leading-tight mt-0.5">
+                {monthName}
+              </Text>
+            </View>
           </View>
+        </ImageBackground>
+      </TouchableOpacity>
+    </View>
 
 
           {/* STORIES */}
@@ -428,7 +440,6 @@ const HomeScreen: React.FC = () => {
             </TouchableOpacity>
           </LinearGradient>
         </View>
-        </SafeAreaView>
       </Animated.ScrollView>
     </View>
   );
