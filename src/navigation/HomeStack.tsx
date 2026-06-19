@@ -9,6 +9,7 @@ import CounterScreen from '../screens/main/home/CounterScreen';
 import { useTheme } from 'styled-components';
 import CalenderScreen from '../screens/main/home/CalenderScreen';
 import QiblaScreen from '../screens/main/home/QiblaScreen';
+import QuranStack from './QuranStack';
 
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -46,6 +47,8 @@ export default function HomeStack() {
         name="Qibla"
         component={QiblaScreen}
       />
+
+      <Stack.Screen name="Quran" component={QuranStack} />
 
     </Stack.Navigator>
   );

@@ -25,6 +25,7 @@ export type HomeStackParamList = {
     Prayer: undefined;
     Counter: undefined;
     Calender:undefined;
+    Quran: undefined;
 };
 
 export type ProfileStackParamList = {
@@ -40,3 +41,12 @@ export type EmadrasaStackParamList = {
     EmadrasaMain: undefined;
 }
 
+export type QuranStackParamList = {
+  QuranHome: undefined;    
+  QuranReader: {            // The reading view screen
+    surahId?: number;       // Pass params so the reader knows what to load
+    juzId?: number;
+    startAyah?: number;
+  };
+  QuranSearch: undefined;   // Optional global search page
+};

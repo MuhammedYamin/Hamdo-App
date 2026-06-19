@@ -71,7 +71,7 @@ const HomeScreen: React.FC = () => {
   const [index, setIndex] = useState<number>(0);
   const [topOffersIndex, setTopOffersIndex] = useState<number>(0);
   const navigation = useNavigation<HomeScreenNavigationProp>();
-    const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
 
 
 
@@ -102,7 +102,7 @@ const HomeScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, [index]);
 
-// Fetch today's Hijri date using the custom hook
+  // Fetch today's Hijri date using the custom hook
   const { day, monthName, year } = useTodayHijri();
 
   return (
@@ -123,19 +123,19 @@ const HomeScreen: React.FC = () => {
         )}
       >
         <LinearGradient
-            colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
-            locations={[0, 0.3, 0.6, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1.2, y: 0.5 }}
-            style={{
-              position: 'absolute',
-              left: 0, right: 0, top: 0,
-              height: 450 
-            }}
-          />
+          colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
+          locations={[0, 0.3, 0.6, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1.2, y: 0.5 }}
+          style={{
+            position: 'absolute',
+            left: 0, right: 0, top: 0,
+            height: 450
+          }}
+        />
         {/* INDEX 0: HEADER + BANNER SECTION */}
         <View>
-          
+
 
           {/* HEADER  */}
           <View className="px-6 mt-12 flex-row justify-between items-center">
@@ -216,7 +216,7 @@ const HomeScreen: React.FC = () => {
 
                 <View className="w-1/2 p-1">
                   <QuickLinkItem title="Qibla" img={require("../../../../assets/images/icons/qibla.webp")}
-                  onPress={() => navigation.navigate('Qibla')}
+                    onPress={() => navigation.navigate('Qibla')}
                   />
                 </View>
 
@@ -232,6 +232,7 @@ const HomeScreen: React.FC = () => {
                   title="Quran"
                   img={require("../../../../assets/images/icons/quran.webp")}
                   size="large"
+                  onPress={() => navigation.navigate('Quran')}
                 />
               </View>
 
@@ -244,38 +245,46 @@ const HomeScreen: React.FC = () => {
         <View className="px-5 bg-white">
 
           {/* CALENDAR */}
-         <View className="mb-6">
-      <TouchableOpacity onPress={() => navigation.navigate('Calender')}>
-        <ImageBackground
-          source={require("../../../../assets/images/calender_bg.webp")}
-          className="w-full h-52 rounded-3xl overflow-hidden p-6 justify-center"
-          imageStyle={{ borderRadius: 24 }}
-        >
-          <Text className="text-white/80 text-sm font-medium tracking-wide">
-            Islamic Calendar
-          </Text>
-          
-          <View className="flex-row items-baseline mt-2">
-            {/* Dynamic Day Output */}
-            <Text variant="bold" className="text-white text-7xl font-black tracking-tighter">
-              {day}
-            </Text>
-            
-            <View className="ml-4 justify-center">
-              {/* Dynamic Year Output */}
-              <Text variant="semibold" className="text-white/90 text-sm font-bold uppercase tracking-wider">
-                {year}
-              </Text>
-              
-              {/* Dynamic Hijri Month Name */}
-              <Text variant="semibold" className="text-white text-2xl font-bold leading-tight mt-0.5">
-                {monthName}
-              </Text>
-            </View>
+          <View className="mb-6">
+            <TouchableOpacity onPress={() => navigation.navigate('Calender')}>
+              <ImageBackground
+                source={require("../../../../assets/images/calender_bg.webp")}
+                className="w-full h-52 rounded-3xl overflow-hidden p-6 justify-center"
+                imageStyle={{ borderRadius: 24 }}
+              >
+                <Text className="text-white/80 text-sm font-medium tracking-wide">
+                  Islamic Calendar
+                </Text>
+
+                {day && (
+                  <View className="flex-row items-baseline mt-2">
+                    <Text
+                      variant="bold"
+                      className="text-white text-7xl font-black tracking-tighter"
+                    >
+                      {day}
+                    </Text>
+
+                    <View className="ml-4 justify-center">
+                      <Text
+                        variant="semibold"
+                        className="text-white/90 text-sm font-bold uppercase tracking-wider"
+                      >
+                        {year}
+                      </Text>
+
+                      <Text
+                        variant="semibold"
+                        className="text-white text-2xl font-bold leading-tight mt-0.5"
+                      >
+                        {monthName}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+              </ImageBackground>
+            </TouchableOpacity>
           </View>
-        </ImageBackground>
-      </TouchableOpacity>
-    </View>
 
 
           {/* STORIES */}
@@ -343,7 +352,7 @@ const HomeScreen: React.FC = () => {
                     resizeMode="cover"
                   >
                     <LinearGradient
-                      colors={['transparent', 'rgba(0,0,0,0.7)']} 
+                      colors={['transparent', 'rgba(0,0,0,0.7)']}
                       className="p-4 rounded-b-2xl"
                     >
                       <Text className="text-white font-semibold text-lg" numberOfLines={2}>

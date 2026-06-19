@@ -58,7 +58,7 @@ export const useTodayHijri = () => {
             return { day, monthName, year: `${year} AH`, isLoading: false };
         }
 
-        return { day: "--", monthName: "Loading...", year: "----", isLoading };
+        return { day: null, monthName: " ", year: " ", isLoading };
     }, [globalTodayData, currentOffset, isLoading]);
 
     return parsedHijriObject;
