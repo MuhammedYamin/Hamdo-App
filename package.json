@@ -11,6 +11,8 @@
     "test": "jest"
   },
   "dependencies": {
+    "@dr.pogodin/react-native-fs": "^2.39.0",
+    "@op-engineering/op-sqlite": "^16.2.2",
     "@react-native-community/blur": "^4.4.1",
     "@react-native-picker/picker": "^2.11.4",
     "@react-native/gradle-plugin": "^0.84.1",
@@ -53,6 +55,7 @@
     "react-native-vector-icons": "^10.3.0",
     "react-native-view-shot": "^4.0.3",
     "react-native-worklets": "^0.8.0",
+    "react-native-zip-archive": "^8.0.1",
     "styled-components": "^6.3.11"
   },
   "devDependencies": {

@@ -1,32 +1,77 @@
 import "./global.css";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { View, ActivityIndicator, StyleSheet, Text, Dimensions } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { LinearGradient } from 'react-native-linear-gradient';
+import { QueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+
 import AuthNavigator from "./src/navigation/AuthStack";
 import TabNavigator from "./src/navigation/MainStack";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { mmkvPersister } from './src/api/persister';
-
+import { quranDbService } from './src/services/quranDbService'; 
 
 const Stack = createNativeStackNavigator();
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      gcTime: 1000 * 60 * 60 * 24 * 7, // Keep data for 7 days
-      staleTime: 1000 * 60 * 60 * 24, // Consider data fresh for 24 hours
-      retry: 2, // Retry twice before showing offline status
-      networkMode: 'offlineFirst', // CRITICAL: Tells RQ to show cache even if offline
+      gcTime: 1000 * 60 * 60 * 24 * 7,
+      staleTime: 1000 * 60 * 60 * 24,
+      retry: 2,
+      networkMode: 'offlineFirst',
     },
   },
 });
 
-
-
 export default function App() {
-  const isAuthenticated = true;
+  const isAuthenticated = true; 
+  const [isDbReady, setIsDbReady] = useState(false);
+
+  useEffect(() => {
+    const bootstrapDataEngine = async () => {
+      try {
+        console.log('[Root App] Extracting/verifying background database...');
+        await quranDbService.initializeDatabase();
+        
+        await new Promise<void>(resolve => setTimeout(resolve, 2000));
+        
+        setIsDbReady(true);
+      } catch (error) {
+        console.error('[Root App] Boot error:', error);
+        setIsDbReady(true); 
+      }
+    };
+
+    bootstrapDataEngine();
+  }, []);
+
+  if (!isDbReady) {
+    return (
+      <View style={styles.gateContainer}>
+        <LinearGradient
+          colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
+          locations={[0, 0.25, 0.55, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1.2, y: 0.6 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+        
+        <View style={styles.centerBlock}>
+          <View style={styles.spinnerRing}>
+            <ActivityIndicator size="large" color="#E0F2FE" />
+          </View>
+          <Text style={styles.titleText}>HAMDO</Text>
+          <Text style={styles.subtitleText}>MUSLIM LIFESTYLE APP</Text>
+        </View>
+
+        <Text style={styles.statusText}>Preparing Hamdo...</Text>
+      </View>
+    );
+  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -34,10 +79,10 @@ export default function App() {
         client={queryClient}
         persistOptions={{ persister: mmkvPersister }}
       >
-        <NavigationContainer>
+        <NavigationContainer initialState={undefined}>
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             {isAuthenticated ? (
-              <Stack.Screen name="AppMain" component={TabNavigator} />
+              <Stack.Screen name="MainTabs" component={TabNavigator} />
             ) : (
               <Stack.Screen name="AuthFlow" component={AuthNavigator} />
             )}
@@ -47,3 +92,48 @@ export default function App() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  gateContainer: {
+    flex: 1,
+    backgroundColor: '#121212',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 64,
+  },
+  centerBlock: {
+    alignItems: 'center',
+    marginTop: SCREEN_HEIGHT * 0.2,
+  },
+  spinnerRing: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  titleText: {
+    color: '#FFFFFF',
+    fontSize: 32,
+    fontWeight: 'bold',
+    letterSpacing: 4,
+    marginTop: 24,
+    textAlign: 'center',
+  },
+  subtitleText: {
+    color: 'rgba(167, 243, 208, 0.6)',
+    fontSize: 11,
+    letterSpacing: 5,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  statusText: {
+    color: 'rgba(255, 255, 255, 0.4)',
+    fontSize: 12,
+    letterSpacing: 1,
+    textAlign: 'center',
+  },
+});
