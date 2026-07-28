@@ -4,6 +4,7 @@ import { QuranStackParamList } from './types';
 
 // Import your sub-screens
 import QuranHomeScreen from '../screens/main/home/quran/QuranHomeScreen';
+import QuranReaderScreen from '../screens/main/home/quran/QuranReaderScreen'; 
 
 const Stack = createNativeStackNavigator<QuranStackParamList>();
 
@@ -11,11 +12,12 @@ export default function QuranStack() {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerShown: false, // We keep it false since you handle your headers gracefully or via NativeWind layouts
+        headerShown: false, 
         animation: 'slide_from_right',
       }}
     >
       <Stack.Screen name="QuranHome" component={QuranHomeScreen} />
+      <Stack.Screen name="QuranReader" component={QuranReaderScreen} />
     </Stack.Navigator>
   );
 }

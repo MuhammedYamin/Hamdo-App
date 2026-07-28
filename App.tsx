@@ -35,7 +35,11 @@ export default function App() {
     const bootstrapDataEngine = async () => {
       try {
         console.log('[Root App] Extracting/verifying background database...');
-        await quranDbService.initializeDatabase();
+      // 1. Quran DB (text, translations, metadata)
+      await quranDbService.initializeDatabase();
+
+
+            console.log('[Root App] All databases ready');
         
         await new Promise<void>(resolve => setTimeout(resolve, 2000));
         

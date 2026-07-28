@@ -2,6 +2,22 @@
   "migIndex": 1,
   "data": [
     {
+      "path": "assets/fonts/info.txt",
+      "sha1": "6afe016f9cdf9978e835f23e43e5da534b7d5e32"
+    },
+    {
+      "path": "assets/fonts/KFGQPC Uthmanic Script HAFS Regular.otf",
+      "sha1": "23868a63cc7188f94875b97ca0c60a3b1d172919"
+    },
+    {
+      "path": "assets/fonts/KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf",
+      "sha1": "85fc7a75fbdba2976ab4664d80cf39d39705ec73"
+    },
+    {
+      "path": "assets/fonts/KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf",
+      "sha1": "5fcdd3375dff2519cd2926dbda0060e02cc96404"
+    },
+    {
       "path": "assets/fonts/OFL.txt",
       "sha1": "06578f59377f801890d1a1eeb1279e3e51e0803d"
     },

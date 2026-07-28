@@ -33,6 +33,10 @@
 		5DEA9EE84E4B4AFCA6744A2B /* VIPRawy-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D1CF97A94F51438CB292773C /* VIPRawy-Bold.ttf */; };
 		1908E5CCF0024CABB4BBE93A /* Poppins-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 49EF21E13E4D4AAB9C15CFD8 /* Poppins-Black.ttf */; };
 		C17BCA1D251B4300930CCDCD /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 1347C771D6E3472D8D7CEA02 /* OFL.txt */; };
+		8F70AE3DCDD44296B5B7E4AB /* KFGQPC Uthmanic Script HAFS Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = 53CB7F22737048F48550B262 /* KFGQPC Uthmanic Script HAFS Regular.otf */; };
+		11F84BB16F7C431A9F9DEDAC /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A23CA91C7B9543478CB3CD8B /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf */; };
+		F9AE31C3BF4D4697A10B1A7F /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A29202ACC07D48DEB34B72EF /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf */; };
+		BFF590E27CEE4A56BCBEB089 /* info.txt in Resources */ = {isa = PBXBuildFile; fileRef = 63D9D19DE7944720A47CDECC /* info.txt */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -68,6 +72,10 @@
 		D1CF97A94F51438CB292773C /* VIPRawy-Bold.ttf */ = {isa = PBXFileReference; name = "VIPRawy-Bold.ttf"; path = "../assets/fonts/VIPRawy-Bold.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 		49EF21E13E4D4AAB9C15CFD8 /* Poppins-Black.ttf */ = {isa = PBXFileReference; name = "Poppins-Black.ttf"; path = "../assets/fonts/Poppins-Black.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 		1347C771D6E3472D8D7CEA02 /* OFL.txt */ = {isa = PBXFileReference; name = "OFL.txt"; path = "../assets/fonts/OFL.txt"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		53CB7F22737048F48550B262 /* KFGQPC Uthmanic Script HAFS Regular.otf */ = {isa = PBXFileReference; name = "KFGQPC Uthmanic Script HAFS Regular.otf"; path = "../assets/fonts/KFGQPC Uthmanic Script HAFS Regular.otf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		A23CA91C7B9543478CB3CD8B /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf */ = {isa = PBXFileReference; name = "KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf"; path = "../assets/fonts/KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		A29202ACC07D48DEB34B72EF /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf */ = {isa = PBXFileReference; name = "KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf"; path = "../assets/fonts/KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		63D9D19DE7944720A47CDECC /* info.txt */ = {isa = PBXFileReference; name = "info.txt"; path = "../assets/fonts/info.txt"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -167,6 +175,10 @@
 				D1CF97A94F51438CB292773C /* VIPRawy-Bold.ttf */,
 				49EF21E13E4D4AAB9C15CFD8 /* Poppins-Black.ttf */,
 				1347C771D6E3472D8D7CEA02 /* OFL.txt */,
+				53CB7F22737048F48550B262 /* KFGQPC Uthmanic Script HAFS Regular.otf */,
+				A23CA91C7B9543478CB3CD8B /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf */,
+				A29202ACC07D48DEB34B72EF /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf */,
+				63D9D19DE7944720A47CDECC /* info.txt */,
 			);
 			name = Resources;
 			sourceTree = "<group>";
@@ -256,6 +268,10 @@
 				5DEA9EE84E4B4AFCA6744A2B /* VIPRawy-Bold.ttf in Resources */,
 				1908E5CCF0024CABB4BBE93A /* Poppins-Black.ttf in Resources */,
 				C17BCA1D251B4300930CCDCD /* OFL.txt in Resources */,
+				8F70AE3DCDD44296B5B7E4AB /* KFGQPC Uthmanic Script HAFS Regular.otf in Resources */,
+				11F84BB16F7C431A9F9DEDAC /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf in Resources */,
+				F9AE31C3BF4D4697A10B1A7F /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf in Resources */,
+				BFF590E27CEE4A56BCBEB089 /* info.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

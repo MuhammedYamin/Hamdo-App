@@ -43,10 +43,9 @@ export type EmadrasaStackParamList = {
 
 export type QuranStackParamList = {
   QuranHome: undefined;    
-  QuranReader: {            // The reading view screen
-    surahId?: number;       // Pass params so the reader knows what to load
-    juzId?: number;
-    startAyah?: number;
+  QuranReader: {            
+    mode: 'surah' | 'juz' | 'page'; // Explicitly tells the service what to query
+    targetId: number;               // The targeting DB structural database ID
   };
-  QuranSearch: undefined;   // Optional global search page
+  QuranSearch: undefined;   
 };

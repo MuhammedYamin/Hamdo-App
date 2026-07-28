@@ -6,100 +6,78 @@ import {
     Pressable,
     ScrollView,
     FlatList,
+    Image,
+    Animated,
+  TouchableOpacity,
+  Platform,
+  ActivityIndicator
 } from "react-native";
-import Animated, {
-    SlideInRight,
-    SlideInLeft,
-} from 'react-native-reanimated';
 import { LinearGradient } from "react-native-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { TouchableOpacity } from "react-native";
-import {  useState, useEffect, useMemo, useCallback } from "react";
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
-import Text from '../../../../components/TextWrapper';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { quranDbService } from '../../../../services/quranDbService'; // Adjust path
+import Text from "../../../../components/TextWrapper";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { quranDbService } from "../../../../services/quranDbService";
+import { SurahRow, JuzRow, SurahItem, JuzListItem } from "./QuranRowRender";
+import QuickAccessFrame from "../../../../components/QuickAccessSurahFrame";
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+// IMPORTANT: Ensure fontCss is imported from your font constants or service file
+// Example import path (adjust to your project structure):
+// import { fontCss } from "../../../../constants/quranFonts";
+const fontCss = Platform.select({
+    android: `
+        @font-face {
+            font-family: 'surah_names';
+            src: url('file:///android_asset/fonts/surah_names.ttf') format('truetype'),
+                 url('file:///android_asset/surah_names.ttf') format('truetype');
+        }
+    `,
+    ios: `
+        @font-face {
+            font-family: 'surah_names';
+            src: url('surah_names.ttf') format('truetype');
+        }
+    `,
+}) || '';
 
-type TabType = 'Surah' | 'Juz' | 'Hizb' | 'Editions' ;
+const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window");
+type TabType = "Surah" | "Juz" | "Audio" | "Saved";
 
-interface SurahItem {
-    id: number;
-    number: number;
-    name_ar: string;
-    name_en: string;
-    name_en_translation: string;
-    type: string; 
-    total_verses: number; 
-}
+const PLACEHOLDERS: Record<TabType, string> = {
+    Surah: "Search name or number...",
+    Juz: "Search by Juz or Surah name...",
+    Audio: "Search audio recordings...",
+    Saved: "Search saved items...",
+};
 
-interface JuzItem {
-    id: number;
-    juz_number: number;
-    name_ar: string;
-    start_ayah_id: number;
-    end_ayah_id: number;
-}
+const TAB_ORDER: Record<TabType, number> = {
+    Surah: 0,
+    Juz: 1,
+    Audio: 2,
+    Saved: 3,
+};
 
-interface HizbItem {
-    id: number;
-    hizb_number: number;
-    juz_id: number;
-    name_ar: string;
-    start_ayah_id: number;
-    end_ayah_id: number;
-}
-
-interface EditionItem {
-    id: number;
-    identifier: string;
-    language: string;
-    name: string;
-    english_name: string;
-    format: string;
-    type: 'translation' | 'tafsir';
-}
-
-interface JuzListItem extends JuzItem {
-    surah_names: string[];
-}
-
-interface HizbListItem extends HizbItem {
-    total_ayahs: number;
-}
+const TABS: TabType[] = ["Surah", "Juz", "Audio", "Saved"];
 
 export default function QuranHomeScreen() {
-
-    const TAB_ORDER = {
-        Surah: 0,
-        Juz: 1,
-        Hizb: 2,
-        Editions: 3,
-    };
-
-
-
-
-    const [slideDirection, setSlideDirection] = useState(1);
-    const navigation = useNavigation();
-    console.log('Navigation object:', navigation);
-    const [bgImage, setBgImage] = useState(require("../../../../../assets/images/ziker_bg.webp"));
-
-    // State Management
-    const [activeTab, setActiveTab] = useState<TabType>('Surah');
-    const [searchQuery, setSearchQuery] = useState('');
+    const navigation = useNavigation<any>();
+    const [bgImage] = useState(require("../../../../../assets/images/ziker_bg.webp"));
+    const [activeTab, setActiveTab] = useState<TabType>("Surah");
+    const [searchQuery, setSearchQuery] = useState("");
     const [allSurahs, setAllSurahs] = useState<SurahItem[]>([]);
-    const [filteredSurahs, setFilteredSurahs] = useState<SurahItem[]>([]);
     const [quickAccessSurahs, setQuickAccessSurahs] = useState<SurahItem[]>([]);
     const [juzs, setJuzs] = useState<JuzListItem[]>([]);
-    const [hizbs, setHizbs] = useState<HizbItem[]>([]);
-    const [editions, setEditions] = useState<EditionItem[]>([]);
-    const [editionFilter, setEditionFilter] =
-        useState<'all' | 'translation' | 'tafsir'>('all');
+    const horizontalPagerRef = useRef<FlatList>(null);
+    const [tabContainerWidthState, setTabContainerWidthState] = useState(0);
+    const tabPositionX = useRef(new Animated.Value(0)).current;
+    const tabScaleX = useRef(new Animated.Value(1)).current;
+    const [showPager, setShowPager] = useState(false);
+    const isAnimating = useRef(false);
+  const isUserDragging = useRef(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-    // Trigger soft haptic feedback on tab changes/clicks
     const triggerHaptic = () => {
         ReactNativeHapticFeedback.trigger("impactLight", {
             enableVibrateFallback: true,
@@ -107,537 +85,313 @@ export default function QuranHomeScreen() {
         });
     };
 
-    // Load Data from clean SQLite Schema matching tables exactly
+    const tabProgress = useRef(new Animated.Value(0)).current;
+
     useEffect(() => {
-        const fetchQuranData = async () => {
-            try {
-                const db = quranDbService.connectToDatabase();
+        const targetValue = activeTab === "Surah" ? 0 : 1;
+        Animated.spring(tabProgress, {
+            toValue: targetValue,
+            friction: 8,
+            tension: 45,
+            useNativeDriver: true,
+        }).start();
+    }, [activeTab, tabProgress]);
 
-                // SURAHS
-                const surahResult = await db.execute(`
-                SELECT 
-                    s.id,
-                    s.number,
-                    s.name_ar,
-                    s.name_en,
-                    s.name_en_translation,
-                    s.type,
-                    COUNT(a.id) as total_verses
-                FROM surahs s
-                LEFT JOIN ayahs a ON s.id = a.surah_id
-                GROUP BY s.id
-                ORDER BY s.id ASC;
+    const fetchSurahData = useCallback(async () => {
+        if (allSurahs.length > 0) return;
+        try {
+            const db = quranDbService.connectToDatabase();
+            const result = await db.execute(`
+                SELECT sora AS id, sora AS number, sora_name_ar AS name_ar, sora_name_en AS name_en, COUNT(id) AS total_verses
+                FROM quran GROUP BY sora ORDER BY sora ASC;
             `);
-
-                if (surahResult?.rows) {
-                    const surahList = surahResult.rows as unknown as SurahItem[];
-
-                    setAllSurahs(surahList);
-                    setFilteredSurahs(surahList);
-
-                    const quickIds = [1, 18, 36, 67];
-                    setQuickAccessSurahs(
-                        surahList.filter(s => quickIds.includes(s.id))
-                    );
-                }
-
-                // JUZS
-                const juzResult = await db.execute(`
-             SELECT
-                 j.*,
-                 GROUP_CONCAT(DISTINCT s.name_en) AS surah_names
-                    FROM juzs j
-                    LEFT JOIN ayahs a
-                        ON a.id BETWEEN j.start_ayah_id AND j.end_ayah_id
-                    LEFT JOIN surahs s
-                        ON s.id = a.surah_id
-                    GROUP BY j.id
-                    ORDER BY j.juz_number;
-            `);
-
-                if (juzResult?.rows) {
-                    const parsedJuzs = (
-                        juzResult.rows as unknown as any[]
-                    ).map(juz => ({
-                        ...juz,
-                        surah_names: juz.surah_names
-                            ? juz.surah_names.split(',').map((s: string) => s.trim())
-                            : [],
-                    }));
-
-                    setJuzs(parsedJuzs);
-                }
-
-                // HIZBS
-                const hizbResult = await db.execute(`
-                SELECT *
-                FROM hizbs
-                ORDER BY hizb_number ASC;
-            `);
-
-                if (hizbResult?.rows) {
-                    setHizbs(hizbResult.rows as unknown as HizbItem[]);
-                }
-
-                // EDITIONS (Translations + Tafsir)
-                const editionResult = await db.execute(`
-                SELECT *
-                FROM editions
-                ORDER BY english_name ASC;
-            `);
-
-                if (editionResult?.rows) {
-                    setEditions(
-                        editionResult.rows as unknown as EditionItem[]
-                    );
-                }
-
-            } catch (error) {
-                console.error(
-                    '[Quran Home Exact Data Fetch Error]',
-                    error
-                );
+            if (result?.rows) {
+                const surahList = result.rows as unknown as SurahItem[];
+                setAllSurahs(surahList);
+                const quickIds = [36, 67, 56, 44, 32];
+                setQuickAccessSurahs(surahList.filter((s) => quickIds.includes(s.id)));
             }
-        };
+        } catch (error) {
+            console.error("[Quran Home Surah Fetch Error]", error);
+        }
+    }, [allSurahs.length]);
 
-        fetchQuranData();
-    }, []);
-
-
-
+    const fetchJuzData = useCallback(async () => {
+        if (juzs.length > 0) return;
+        try {
+            const db = quranDbService.connectToDatabase();
+            const result = await db.execute(`
+                SELECT jozz AS id, jozz AS juz_number, MIN(page) AS start_page, MAX(page) AS end_page, GROUP_CONCAT(DISTINCT sora_name_en) AS surah_names_raw
+                FROM quran GROUP BY jozz ORDER BY jozz ASC;
+            `);
+            if (result?.rows) {
+                const parsedJuzs = (result.rows as unknown as any[]).map((juz) => ({
+                    id: juz.id,
+                    juz_number: juz.juz_number,
+                    start_page: juz.start_page,
+                    end_page: juz.end_page,
+                    surah_names: juz.surah_names_raw ? juz.surah_names_raw.split(",").map((s: string) => s.trim()) : [],
+                    name_ar: `الجزء ${juz.juz_number}`,
+                }));
+                setJuzs(parsedJuzs);
+            }
+        } catch (error) {
+            console.error("[Quran Home Juz Fetch Error]", error);
+        }
+    }, [juzs.length]);
 
     useEffect(() => {
-        if (searchQuery.trim() === '') {
-            setFilteredSurahs(allSurahs);
-        } else {
-            const query = searchQuery.toLowerCase().trim();
-            const filtered = allSurahs.filter(surah =>
-                surah.name_en.toLowerCase().includes(query) ||
-                surah.name_en_translation.toLowerCase().includes(query) ||
-                surah.number.toString() === query
-            );
-            setFilteredSurahs(filtered);
-        }
+        const unsubscribe = navigation.addListener("transitionEnd", async () => {
+           setIsLoading(true);
+          await Promise.all([fetchSurahData(), fetchJuzData()]);
+          setShowPager(true);
+          setIsLoading(false);
+        });
+
+        return unsubscribe;
+    }, [navigation, fetchSurahData, fetchJuzData]);
+
+    const filteredSurahs = useMemo(() => {
+        const query = searchQuery.toLowerCase().trim();
+        if (query === "") return allSurahs;
+        return allSurahs.filter(
+            (surah) => surah.name_en.toLowerCase().includes(query) || surah.number.toString() === query
+        );
     }, [searchQuery, allSurahs]);
 
-    // Surah Row Renderer for FlatList
-    const renderSurahRow = ({ item }: { item: SurahItem }) => (
-        <TouchableOpacity
-            onPress={() => (item.id)}
-            activeOpacity={0.7}
-            className="flex-row items-center justify-between py-4 border-b border-gray-100"
-        >
-            <View className="flex-row items-center flex-1">
-                <View className="w-10 h-10 rounded-xl bg-emerald-50 items-center justify-center border border-emerald-100/50">
-                    <Text variant="medium" className="text-emerald-700 text-sm">{item.number}</Text>
-                </View>
+    const filteredJuzs = useMemo(() => {
+        const query = searchQuery.toLowerCase().trim();
+        if (query === "") return juzs;
+        return juzs.filter(
+            (juz) =>
+                juz.juz_number.toString() === query ||
+                juz.surah_names.some((name) => name.toLowerCase().includes(query))
+        );
+    }, [searchQuery, juzs]);
 
-                <View className="ml-4 flex-1 pr-2">
-                    <View className="flex-row items-center">
-                        <Text variant="medium" className="text-gray-800 text-[16px]">
-                            {item.name_en}
-                        </Text>
-                        <Text className="text-gray-400 text-[11px] ml-1.5 font-light">
-                            ({item.type === 'Meccan' ? 'Makki' : 'Madani'})
-                        </Text>
-                    </View>
-                    <Text className="text-gray-400 text-xs mt-0.5" numberOfLines={1}>
-                        {item.name_en_translation}
-                    </Text>
-                </View>
-            </View>
-
-            <View className="items-end">
-                <Text variant="bold" className="text-emerald-800 text-[19px] font-arabic leading-7">
-                    {item.name_ar}
-                </Text>
-                <Text className="text-gray-400 text-[11px] mt-1 tracking-wide uppercase">
-                    {item.total_verses} Ayahs
-                </Text>
-            </View>
-        </TouchableOpacity>
-    );
-
-    // Juz Row Renderer for FlatList
-
-    const renderJuzRow = ({ item }: { item: JuzListItem }) => (
-        <TouchableOpacity
-            onPress={() => (item.id)}
-            activeOpacity={0.7}
-            className="flex-row items-center justify-between py-4 border-b border-gray-100"
-        >
-            {/* Left */}
-            <View className="flex-row items-center flex-1">
-                <View className="w-10 h-10 rounded-xl bg-blue-50 items-center justify-center border border-blue-100/50">
-                    <Text
-                        variant="medium"
-                        className="text-blue-700 text-sm"
-                    >
-                        {item.juz_number}
-                    </Text>
-                </View>
-
-                <View className="ml-4 flex-1 pr-2">
-                    <Text
-                        variant="medium"
-                        className="text-gray-800 text-[16px]"
-                    >
-                        Juz {item.juz_number}
-                    </Text>
-
-                    <Text
-                        className="text-gray-400 text-xs mt-0.5"
-                    >
-                        Ayah {item.start_ayah_id} → {item.end_ayah_id}
-                    </Text>
-                    <View className="flex-row flex-wrap mt-3">
-                        {item.surah_names.map((name) => (
-                            <View
-                                key={name}
-                                className="bg-emerald-50 border border-emerald-100 rounded-full px-3 py-1 mr-2 mb-2"
-                            >
-                                <Text className="text-[11px] text-emerald-700">
-                                    {name}
-                                </Text>
-                            </View>
-                        ))}
-                    </View>
-                </View>
-            </View>
-
-            {/* Right */}
-            <View className="items-end">
-                <Text
-                    variant="bold"
-                    className="text-blue-800 text-[19px] font-arabic"
-                >
-                    {item.name_ar}
-                </Text>
-
-                <Text className="text-gray-400 text-[11px] mt-1 uppercase tracking-wide">
-                    Part {item.juz_number}
-                </Text>
-            </View>
-        </TouchableOpacity>
-    );
-
-    // Hizb Row Renderer for FlatList
-
-    const renderHizbRow = ({ item }: { item: HizbItem }) => (
-        <TouchableOpacity
-            onPress={() => (item.id)}
-            activeOpacity={0.7}
-            className="flex-row items-center justify-between py-4 border-b border-gray-100"
-        >
-            <View className="flex-row items-center flex-1">
-                <View className="w-10 h-10 rounded-xl bg-purple-50 items-center justify-center border border-purple-100/50">
-                    <Text
-                        variant="medium"
-                        className="text-purple-700 text-sm"
-                    >
-                        {item.hizb_number}
-                    </Text>
-                </View>
-
-                <View className="ml-4 flex-1 pr-2">
-                    <Text
-                        variant="medium"
-                        className="text-gray-800 text-[16px]"
-                    >
-                        Hizb {item.hizb_number}
-                    </Text>
-
-                    <Text
-                        className="text-gray-400 text-xs mt-0.5"
-                    >
-                        Juz {item.juz_id}
-                    </Text>
-                </View>
-            </View>
-
-            <View className="items-end">
-                <Text
-                    variant="bold"
-                    className="text-purple-800 text-[19px] font-arabic"
-                >
-                    {item.name_ar}
-                </Text>
-
-                <Text className="text-gray-400 text-[11px] mt-1 uppercase tracking-wide">
-                    Half Part
-                </Text>
-            </View>
-        </TouchableOpacity>
-    );
-
-    // Edition Row Renderer for FlatList
-
-    const renderEditionRow = ({
-        item,
-    }: {
-        item: EditionItem;
-    }) => (
-        <TouchableOpacity
-            onPress={() => (item.id)}
-            activeOpacity={0.7}
-            className="flex-row items-center justify-between py-4 border-b border-gray-100"
-        >
-            <View className="flex-row items-center flex-1">
-                <View
-                    className={`w-10 h-10 rounded-xl items-center justify-center border ${item.type === 'tafsir'
-                        ? 'bg-amber-50 border-amber-100'
-                        : 'bg-emerald-50 border-emerald-100'
-                        }`}
-                >
-                    <Icon
-                        name={
-                            item.type === 'tafsir'
-                                ? 'book-search-outline'
-                                : 'translate'
-                        }
-                        size={18}
-                        color={
-                            item.type === 'tafsir'
-                                ? '#B45309'
-                                : '#047857'
-                        }
-                    />
-                </View>
-
-                <View className="ml-4 flex-1 pr-2">
-                    <Text
-                        variant="medium"
-                        className="text-gray-800 text-[16px]"
-                        numberOfLines={1}
-                    >
-                        {item.english_name}
-                    </Text>
-
-                    <Text
-                        className="text-gray-400 text-xs mt-0.5"
-                        numberOfLines={1}
-                    >
-                        {item.language.toUpperCase()} • {item.identifier}
-                    </Text>
-                </View>
-            </View>
-
-            <View
-                className={`px-3 py-1 rounded-full ${item.type === 'tafsir'
-                    ? 'bg-amber-50'
-                    : 'bg-emerald-50'
-                    }`}
-            >
-                <Text
-                    className={`text-[11px] uppercase tracking-wide ${item.type === 'tafsir'
-                        ? 'text-amber-700'
-                        : 'text-emerald-700'
-                        }`}
-                >
-                    {item.type}
-                </Text>
-            </View>
-        </TouchableOpacity>
-    );
-
-    const filteredEditions =
-        editionFilter === 'all'
-            ? editions
-            : editions.filter(
-                e => e.type === editionFilter
-            );
-
-
-    const currentData = useMemo(() => {
-        switch (activeTab) {
-            case 'Surah':
-                return filteredSurahs;
-
-            case 'Juz':
-                return juzs;
-
-            case 'Hizb':
-                return hizbs;
-
-            case 'Editions':
-                return filteredEditions;
-
-            default:
-                return [];
-        }
-    }, [
-        activeTab,
-        filteredSurahs,
-        juzs,
-        hizbs,
-        filteredEditions,
-    ]);
-
-
-    const renderCurrentItem = useCallback(
-        ({ item }: any) => {
-            switch (activeTab) {
-                case 'Surah':
-                    return renderSurahRow({ item });
-
-                case 'Juz':
-                    return renderJuzRow({ item });
-
-                case 'Hizb':
-                    return renderHizbRow({ item });
-
-                case 'Editions':
-                    return renderEditionRow({ item });
-
-                default:
-                    return null;
-            }
+    const handleSurahPress = useCallback(
+        (surahId: number) => {
+            triggerHaptic();
+            navigation.navigate("QuranReader", { mode: "surah", targetId: surahId });
         },
-        [activeTab]
+        [navigation]
     );
 
+    const handleJuzPress = useCallback(
+        (juzId: number) => {
+            triggerHaptic();
+            navigation.navigate("QuranReader", { mode: "juz", targetId: juzId });
+        },
+        [navigation]
+    );
 
+    const renderSurahRow = useCallback(
+        ({ item }: { item: SurahItem }) => <SurahRow item={item} onPress={handleSurahPress} />,
+        [handleSurahPress]
+    );
 
+    const renderJuzRow = useCallback(
+        ({ item }: { item: JuzListItem }) => <JuzRow item={item} onPress={handleJuzPress} />,
+        [handleJuzPress]
+    );
 
+    const prevTabIndexRef = useRef(0);
 
+    useEffect(() => {
+        if (tabContainerWidthState === 0) return;
+
+        const tabWidth = tabContainerWidthState / 4;
+        const currentValidIndex = TAB_ORDER[activeTab];
+        const targetPosition = currentValidIndex * tabWidth + 1;
+        const indexDistance = Math.abs(currentValidIndex - prevTabIndexRef.current);
+        prevTabIndexRef.current = currentValidIndex;
+        const peakStretch = indexDistance === 0 ? 1 : 1 + Math.min(indexDistance * 0.12, 0.35);
+
+        Animated.parallel([
+            Animated.spring(tabPositionX, {
+                toValue: targetPosition,
+                useNativeDriver: true,
+                friction: 8,
+                tension: 40,
+            }),
+
+            Animated.sequence([
+                Animated.timing(tabScaleX, {
+                    toValue: peakStretch,
+                    duration: 90,
+                    useNativeDriver: true,
+                }),
+                Animated.spring(tabScaleX, {
+                    toValue: 1,
+                    useNativeDriver: true,
+                    friction: 6,
+                    tension: 45,
+                }),
+            ]),
+        ]).start();
+    }, [activeTab, tabContainerWidthState, tabPositionX, tabScaleX]);
+
+    const handleTabSwitch = (tab: TabType) => {
+        if (isAnimating.current || activeTab === tab) return;
+
+        isAnimating.current = true;
+        setActiveTab(tab);
+        triggerHaptic();
+
+        horizontalPagerRef.current?.scrollToOffset({
+            offset: TAB_ORDER[tab] * SCREEN_WIDTH,
+            animated: true,
+        });
+    };
+
+    const handleScrollUpdate = (e: any) => {
+        const offsetX = e.nativeEvent.contentOffset.x;
+        if (!isUserDragging.current && isAnimating.current) return;
+
+        const prospectiveIndex = Math.round(offsetX / SCREEN_WIDTH);
+        const targetTab = TABS[prospectiveIndex];
+
+        if (targetTab && activeTab !== targetTab) {
+            setActiveTab(targetTab);
+        }
+    };
+
+    const renderEmptyTabState = (title: string, iconName: string) => (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: "center", paddingTop: 80 }}>
+            <View style={{ backgroundColor: "#ECFDF5", padding: 16, borderRadius: 999, marginBottom: 12 }}>
+                <Icon name={iconName} size={32} color="#059669" />
+            </View>
+            <Text variant="medium" style={{ color: "#374151", fontSize: 16, marginBottom: 4 }}>
+                {title}
+            </Text>
+            <Text style={{ color: "#9CA3AF", fontSize: 13 }}>Coming Soon</Text>
+        </View>
+    );
 
     return (
-        <View className="flex-1 bg-[#121212] ">
-
-            {/* 1. FIXED BACKGROUND */}
+        <View className="flex-1 bg-[#121212]">
             <LinearGradient
-                colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
+                colors={["#90c292", "#1B5E20", "#132C1D", "#121212"]}
                 locations={[0, 0.3, 0.6, 1]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1.2, y: 0.5 }}
-                style={{
-                    position: 'absolute',
-                    left: 0, right: 0, top: 0,
-                    height: SCREEN_HEIGHT * 0.6,
-                }}
+                style={{ position: "absolute", left: 0, right: 0, top: 0, height: SCREEN_HEIGHT * 0.6 }}
             />
 
-
-            {/* 2. FIXED HEADER */}
-            <SafeAreaView className="flex-1" edges={['top', 'left', 'right']}>
+            <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
+                {/* HEADER */}
                 <View className="flex-row justify-between items-center px-6 mb-6 mt-4">
                     <TouchableOpacity
-                        onPress={() => { triggerHaptic(); navigation.goBack(); }}
+                        onPress={() => {
+                            triggerHaptic();
+                            navigation.goBack();
+                        }}
                         className="w-10 h-10 bg-white/20 rounded-full items-center justify-center border border-white/10"
                     >
                         <Icon name="arrow-left" size={20} color="white" />
                     </TouchableOpacity>
-                    <Text variant="medium" className="text-white text-lg tracking-wide">Holy Qur'an</Text>
+                    <Image
+                        source={require("../../../../../assets/images/icons/quran-kareem.webp")}
+                        style={{ width: 200, height: 70, tintColor: "#FFFFFF" }}
+                        resizeMode="contain"
+                    />
                     <View className="w-10" />
                 </View>
 
-                <View className="flex-1">
-                    <View className="bg-white flex-1 rounded-t-[40px] overflow-hidden shadow-2xl">
-                        <ImageBackground
-                            source={bgImage}
-                            resizeMode="cover"
-                            className="flex-1 w-full"
-                            imageStyle={{ opacity: 0.04 }}
-                        >
-
-                            {/* CONTENT WRAPPER FOR CONSISTENT PADDING */}
-                            <View style={{ paddingHorizontal: 24, paddingTop: 16 }}>
-
-                                {/* SEARCH BAR */}
-                                <View
-                                    style={{
-                                        flexDirection: 'row',
-                                        alignItems: 'center',
-                                        backgroundColor: '#F9FAFB',
-                                        borderWidth: 1,
-                                        borderColor: '#E5E7EB',
-                                        borderRadius: 16,
-                                        paddingHorizontal: 14,
-                                        paddingVertical: 12,
-                                        marginBottom: 14,
-                                    }}
-                                >
-                                    <Icon name="magnify" size={22} color="#9CA3AF" />
-
+                {/* MAIN CONTENT CARD CONTAINER */}
+                <View className="flex-1 bg-white rounded-t-[40px] overflow-hidden shadow-2xl">
+                    <ImageBackground source={bgImage} resizeMode="cover" className="flex-1 w-full">
+                        {/* INPUT CONTROL */}
+                        <View style={{ paddingHorizontal: 24, paddingTop: 24 }}>
+                            <View
+                                style={{
+                                    backgroundColor: "#FFFFFF",
+                                    borderRadius: 24,
+                                    padding: 12,
+                                    marginBottom: 16,
+                                    shadowColor: "#047857",
+                                    shadowOffset: { width: 0, height: 8 },
+                                    shadowOpacity: 0.07,
+                                    shadowRadius: 20,
+                                    elevation: 5,
+                                    borderWidth: 1,
+                                    borderColor: "#F3F4F6",
+                                }}
+                            >
+                                <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 6, paddingBottom: 12 }}>
+                                    <View style={{ backgroundColor: "#ECFDF5", padding: 8, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
+                                        <Icon name="magnify" size={20} color="#059669" />
+                                    </View>
                                     <TextInput
                                         value={searchQuery}
                                         onChangeText={setSearchQuery}
-                                        placeholder="Search Surah, translation or index..."
+                                        placeholder={PLACEHOLDERS[activeTab]}
                                         placeholderTextColor="#9CA3AF"
-                                        style={{
-                                            flex: 1,
-                                            marginLeft: 10,
-                                            padding: 0,
-                                            fontSize: 15,
-                                            color: '#111827',
-                                        }}
+                                        style={{ flex: 1, marginLeft: 14, padding: 0, fontSize: 13, fontWeight: "500", color: "#1F2937" }}
                                     />
-
                                     {searchQuery.length > 0 && (
-                                        <TouchableOpacity onPress={() => setSearchQuery('')}>
+                                        <TouchableOpacity
+                                            onPress={() => {
+                                                triggerHaptic();
+                                                setSearchQuery("");
+                                            }}
+                                            style={{ padding: 6 }}
+                                        >
                                             <Icon name="close-circle" size={18} color="#9CA3AF" />
                                         </TouchableOpacity>
                                     )}
                                 </View>
 
-                                {/* FILTER TABS (PREMIUM UPGRADE - NO LOGIC CHANGE) */}
+                                <View style={{ height: 1, backgroundColor: "#F3F4F6", marginHorizontal: 6, marginBottom: 12 }} />
+
+                                {/* MAIN TABS CONTAINER */}
                                 <View
+                                    onLayout={(e) => setTabContainerWidthState(e.nativeEvent.layout.width)}
                                     style={{
-                                        flexDirection: 'row',
-                                        backgroundColor: 'rgba(255,255,255,0.7)',
-                                        borderWidth: 1,
-                                        borderColor: '#E5E7EB',
-                                        borderRadius: 18,
-                                        padding: 5,
-                                        marginBottom: 16,
+                                        flexDirection: "row",
+                                        backgroundColor: "#F9FAFB",
+                                        borderRadius: 16,
+                                        padding: 4,
+                                        position: "relative",
+                                        alignItems: "center",
+                                        width: "100%",
                                     }}
                                 >
-                                    {([
-                                        'Surah',
-                                        'Juz',
-                                        'Hizb',
-                                        'Editions',
-                                    ] as TabType[]).map((tab) => {
-                                        const isActive = activeTab === tab;
+                                    {tabContainerWidthState > 0 && (
+                                        <Animated.View
+                                            style={{
+                                                position: "absolute",
+                                                top: 4,
+                                                bottom: 4,
+                                                width: tabContainerWidthState / 4 - 2,
+                                                backgroundColor: "#047857",
+                                                borderRadius: 12,
+                                                transform: [{ translateX: tabPositionX }, { scaleX: tabScaleX }],
+                                                shadowColor: "#047857",
+                                                shadowOffset: { width: 0, height: 4 },
+                                                shadowOpacity: 0.2,
+                                                shadowRadius: 6,
+                                                elevation: 2,
+                                            }}
+                                        />
+                                    )}
 
+                                    {TABS.map((tab) => {
+                                        const isActive = activeTab === tab;
                                         return (
                                             <Pressable
                                                 key={tab}
-                                                onPress={() => {
-                                                    const newIndex = TAB_ORDER[tab];
-                                                    const currentIndex = TAB_ORDER[activeTab];
-
-                                                    setSlideDirection(
-                                                        newIndex > currentIndex ? 1 : -1
-                                                    );
-
-                                                    setActiveTab(tab);
-                                                }}
-                                                style={{
-                                                    flexBasis: 0,
-                                                    flexGrow: 1,
-                                                    flexShrink: 1,
-                                                    minWidth: 0,
-                                                    paddingVertical: 8,
-                                                    borderRadius: 14,
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    backgroundColor: isActive ? '#047857' : 'transparent',
-                                                    shadowColor: isActive ? '#047857' : 'transparent',
-                                                    shadowOpacity: isActive ? 0.2 : 0,
-                                                    shadowRadius: 8,
-                                                    elevation: isActive ? 2 : 0,
-                                                }}
+                                                onPress={() => handleTabSwitch(tab)}
+                                                style={{ flex: 1, paddingVertical: 10, alignItems: "center", justifyContent: "center", zIndex: 10 }}
                                             >
                                                 <Text
                                                     numberOfLines={1}
-                                                    adjustsFontSizeToFit
                                                     style={{
-                                                        color: isActive ? '#FFFFFF' : '#6B7280',
-                                                        fontSize: 12,
-                                                        fontWeight: isActive ? '600' : '500',
-                                                        textAlign: 'center',
-                                                        includeFontPadding: false,
+                                                        color: isActive ? "#FFFFFF" : "#6B7280",
+                                                        fontSize: 11,
+                                                        fontWeight: "600",
+                                                        textAlign: "center",
+                                                        width: "100%",
                                                     }}
                                                 >
                                                     {tab}
@@ -646,122 +400,154 @@ export default function QuranHomeScreen() {
                                         );
                                     })}
                                 </View>
-
-                                {/* EDITION FILTERS  */}
-                                {activeTab === 'Editions' && (
-                                    <View
-                                        style={{
-                                            flexDirection: 'row',
-                                            backgroundColor: '#F3F4F6',
-                                            padding: 4,
-                                            borderRadius: 16,
-                                            marginBottom: 16,
-                                        }}
-                                    >
-                                        {(['all', 'translation', 'tafsir'] as const).map((filter) => {
-                                            const isActive = editionFilter === filter;
-
-                                            return (
-                                                <Pressable
-                                                    key={filter}
-                                                    onPress={() => setEditionFilter(filter)}
-                                                    style={{
-                                                        flex: 1,
-                                                        paddingVertical: 8,
-                                                        borderRadius: 12,
-                                                        alignItems: 'center',
-                                                        backgroundColor: isActive
-                                                            ? '#047857'
-                                                            : 'transparent',
-                                                    }}
-                                                >
-                                                    <Text
-                                                        style={{
-                                                            color: isActive ? '#fff' : '#6B7280',
-                                                            fontSize: 12,
-                                                            fontWeight: isActive ? '600' : '400',
-                                                        }}
-                                                    >
-                                                        {filter.toUpperCase()}
-                                                    </Text>
-                                                </Pressable>
-                                            );
-                                        })}
-                                    </View>
-                                )}
-
                             </View>
+                        </View>
 
-                            {/* LIST AREA  */}
-                            <Animated.View
-                                key={activeTab}
-                                entering={
-                                    slideDirection === 1
-                                        ? SlideInRight.duration(250)
-                                        : SlideInLeft.duration(250)
-                                }
-                                style={{ flex: 1 }}
-                            >
-                                <FlatList<any>
-                                    removeClippedSubviews
-                                    maxToRenderPerBatch={10}
-                                    initialNumToRender={10}
-                                    windowSize={5}
-                                    updateCellsBatchingPeriod={50}
-                                    key={activeTab}
-                                    data={currentData}
-                                    keyExtractor={(item) => item.id.toString()}
-                                    renderItem={renderCurrentItem}
-                                    contentContainerStyle={{
-                                        paddingHorizontal: 24,
-                                        paddingBottom: 100,
+                        {/* PAGED CONTAINER SCROLLVIEW */}
+                        <View style={{ flex: 1 }}>
+                        {isLoading ? (
+                               <View
+                                   style={{
+                                       flex: 1,
+                                       justifyContent: "center",
+                                       alignItems: "center",
+                                   }}
+                               >
+                                   <ActivityIndicator
+                                       size="large"
+                                       color="#047857"
+                                   />
+
+                                   <Text
+                                       className="mt-4 text-gray-500"
+                                   >
+                                       Loading Quran...
+                                   </Text>
+                               </View>
+                           ) : (
+                showPager && (
+                                <FlatList
+                                    ref={horizontalPagerRef}
+                                    horizontal
+                                    pagingEnabled
+                                    showsHorizontalScrollIndicator={false}
+                                    data={TABS}
+                                    keyExtractor={(item) => item}
+                                    getItemLayout={(_, index) => ({
+                                        length: SCREEN_WIDTH,
+                                        offset: SCREEN_WIDTH * index,
+                                        index,
+                                    })}
+                                    onScrollBeginDrag={() => {
+                                        isUserDragging.current = true;
                                     }}
-                                    showsVerticalScrollIndicator={false}
-                                    ListHeaderComponent={
-                                        <View >
+                                    onScroll={handleScrollUpdate}
+                                    onScrollAnimationEnd={() => {
+                                        isAnimating.current = false;
+                                        isUserDragging.current = false;
+                                    }}
+                                    onMomentumScrollEnd={() => {
+                                        isUserDragging.current = false;
+                                        isAnimating.current = false;
+                                    }}
+                                    scrollEventThrottle={16}
+                                    style={{ flex: 1 }}
+                                    renderItem={({ item: currentTabTrack }) => {
+                                        let trackData: any[] = [];
+                                        let trackRenderRow: ({ item }: { item: any }) => any = () => null;
 
-                                            {/* QUICK ACCESS  */}
-                                            {activeTab === 'Surah' && searchQuery === '' && (
-                                                <View className="mb-3">
-                                                    <Text variant="medium" className="text-gray-800 text-[15px] mb-3 tracking-wide">
-                                                        Quick Access
-                                                    </Text>
+                                        if (currentTabTrack === "Surah") {
+                                            trackData = filteredSurahs;
+                                            trackRenderRow = renderSurahRow;
+                                        } else if (currentTabTrack === "Juz") {
+                                            trackData = filteredJuzs;
+                                            trackRenderRow = renderJuzRow;
+                                        }
 
-                                                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                                                        {quickAccessSurahs.map((surah) => (
-                                                            <TouchableOpacity
-                                                                key={`quick-${surah.id}`}
-                                                                onPress={() => (surah.id)}
-                                                                className="bg-emerald-800/5 border border-emerald-800/10 rounded-2xl p-4 mr-3 w-[125px]"
-                                                            >
-                                                                <View className="w-7 h-7 bg-emerald-700 rounded-lg items-center justify-center mb-3">
-                                                                    <Icon name="book-open-variant" size={14} color="white" />
+                                        return (
+                                            <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
+                                                {currentTabTrack === "Audio" ? (
+                                                    renderEmptyTabState("Audio Recitations", "headphones")
+                                                ) : currentTabTrack === "Saved" ? (
+                                                    renderEmptyTabState("Saved Verses", "bookmark-outline")
+                                                ) : (
+                                                    <FlatList
+                                                        data={trackData}
+                                                        keyExtractor={(item) => String(item?.id ?? Math.random())}
+                                                        renderItem={trackRenderRow}
+                                                        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
+                                                        showsVerticalScrollIndicator={false}
+                                                        removeClippedSubviews={true}
+                                                        initialNumToRender={6}
+                                                        maxToRenderPerBatch={4}
+                                                        windowSize={3}
+                                                        updateCellsBatchingPeriod={40}
+                                                        ListHeaderComponent={
+                                                            currentTabTrack === "Surah" && searchQuery === "" ? (
+                                                                <View className="mb-3">
+                                                                    <Text variant="medium" className="text-gray-800 text-[15px] mb-3 tracking-wide">
+                                                                        Quick Access
+                                                                    </Text>
+                                                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
+                                                                        {quickAccessSurahs.map((surah) => {
+                                                                            const surahNum = surah.number || surah.id;
+                                                                            const surahFontCode = `surah${String(surahNum).padStart(3, '0')}`;
+
+                                                                            const quickAccessHtml = `
+                                                                                <!DOCTYPE html>
+                                                                                <html>
+                                                                                <head>
+                                                                                    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+                                                                                    <style>
+                                                                                        ${fontCss}
+                                                                                        * { box-sizing: border-box; margin: 0; padding: 0; }
+                                                                                        body {
+                                                                                            display: flex;
+                                                                                            justify-content: center;
+                                                                                            align-items: center;
+                                                                                            height: 100vh;
+                                                                                            background: transparent;
+                                                                                            overflow: hidden;
+                                                                                        }
+                                                                                        .quick-surah-icon {
+                                                                                            font-family: 'surah_names' !important;
+                                                                                            font-size: 50px;                                                                                            color: #065f46;
+                                                                                            line-height: 1;
+                                                                                            font-feature-settings: "liga" 1, "dlig" 1;
+                                                                                            -webkit-font-feature-settings: "liga" 1, "dlig" 1;
+                                                                                            text-rendering: optimizeLegibility;
+                                                                                        }
+                                                                                    </style>
+                                                                                </head>
+                                                                                <body>
+                                                                                    <span class="quick-surah-icon">${surahFontCode}</span>
+                                                                                </body>
+                                                                                </html>
+                                                                            `;
+
+                                                                            return (
+                                                                                <QuickAccessFrame
+                                                                                    key={`quick-${surah.id}`}
+                                                                                    englishName={surah.name_en}
+                                                                                    html={quickAccessHtml}
+                                                                                    onPress={() => handleSurahPress(surah.id)}
+                                                                                />
+                                                                            );
+                                                                        })}
+                                                                    </ScrollView>
                                                                 </View>
-
-                                                                <Text
-                                                                    variant="medium"
-                                                                    className="text-gray-800 text-sm"
-                                                                    numberOfLines={1}
-                                                                >
-                                                                    {surah.name_en}
-                                                                </Text>
-
-                                                                <Text className="text-gray-400 text-[10px] mt-0.5 uppercase tracking-wider">
-                                                                    {surah.type === 'Meccan' ? 'Makki' : 'Madani'}
-                                                                </Text>
-                                                            </TouchableOpacity>
-                                                        ))}
-                                                    </ScrollView>
-                                                </View>
-                                            )}
-
-                                        </View>
-                                    }
+                                                            ) : null
+                                                        }
+                                                    />
+                                                )}
+                                            </View>
+                                        );
+                                    }}
                                 />
-                            </Animated.View>
-
-                        </ImageBackground>
-                    </View>
+                                )
+                              )}
+                        </View>
+                    </ImageBackground>
                 </View>
             </SafeAreaView>
         </View>
