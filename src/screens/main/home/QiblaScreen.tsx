@@ -187,7 +187,7 @@ export default function QiblaScreen() {
             />
 
             {/* Header */}
-            <SafeAreaView className="flex-1">
+            <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
 
                 <View className="flex-row justify-between items-center px-6  mb-9 mt-8">
                     <TouchableOpacity
@@ -196,7 +196,7 @@ export default function QiblaScreen() {
                     >
                         <Icon name="arrow-left" size={20} color="white" />
                     </TouchableOpacity>
-                    
+
                     <TouchableOpacity
                         onPress={() => setShowCalibration(true)}
                         className="w-10 h-10 bg-white/20 rounded-full items-center justify-center"
@@ -441,7 +441,7 @@ export default function QiblaScreen() {
 
                                 <View className="w-24 h-24 bg-green-50 rounded-full items-center justify-center mb-6">
                                     <Animated.View style={{
-                                        transform: [{ scale: 1.1 }] 
+                                        transform: [{ scale: 1.1 }]
                                     }}>
                                         <Icon name="crosshairs-gps" size={48} color="#1B5E20" />
                                     </Animated.View>

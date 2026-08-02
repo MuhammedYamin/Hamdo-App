@@ -64,6 +64,8 @@ const KEYS = {
   REGIONAL_STATE: 'regional_state',
   REGIONAL_DISTRICT: 'regional_district',
   REGIONAL_ENABLED: 'regional_enabled',
+  LAST_READ_SURAH: 'last_read_surah_id',
+  BOOKMARKS: 'quran_bookmarks_list',
 };
 
 //  Type-Safe Parameter Enums
@@ -99,6 +101,16 @@ export interface RegionalLocationSettings {
   country: string;
   state: string;
   district: string;
+}
+
+export interface BookmarkItem {
+  id: string;
+  surahId: number;
+  surahNameAr: string;
+  surahNameEn: string;
+  juzNumber?: number;
+  pageNumber?: number;
+  timestamp: number;
 }
 
 //  Default fallbacks Tailored for global stability
@@ -143,15 +155,15 @@ export const savePrayerOffsets = (offsets: ManualOffsets) => {
   storage.set(KEYS.PRAYER_OFFSETS, JSON.stringify(offsets));
 };
 
-export const getPrayerTimezone = (): string => 
-  storage.getString(KEYS.PRAYER_TIMEZONE) || 'Asia/Kolkata'; 
+export const getPrayerTimezone = (): string =>
+  storage.getString(KEYS.PRAYER_TIMEZONE) || 'Asia/Kolkata';
 
-export const savePrayerTimezone = (tz: string) => 
+export const savePrayerTimezone = (tz: string) =>
   storage.set(KEYS.PRAYER_TIMEZONE, tz);
 
 export const getPrayerCoordinates = (): { latitude: number; longitude: number; cityName: string } => {
   return {
-    latitude: storage.getNumber(KEYS.PRAYER_LATITUDE) ?? 13.0827, 
+    latitude: storage.getNumber(KEYS.PRAYER_LATITUDE) ?? 13.0827,
     longitude: storage.getNumber(KEYS.PRAYER_LONGITUDE) ?? 80.2707,
     cityName: storage.getString(KEYS.PRAYER_LOCATION_NAME) || 'Kota Padukare',
   };
@@ -199,3 +211,46 @@ export const getSoundEnabled = (): boolean =>
   storage.getBoolean?.(KEYS.SOUND) ?? true;
 export const saveSoundEnabled = (value: boolean) =>
   storage.set(KEYS.SOUND, value);
+
+// Last read surah
+export const getLastReadSurah = (): number | undefined =>
+    storage.getNumber(KEYS.LAST_READ_SURAH);
+
+export const saveLastReadSurah = (surahId: number) =>
+    storage.set(KEYS.LAST_READ_SURAH, surahId);
+
+// Get all bookmarks
+export const getBookmarks = (): BookmarkItem[] => {
+  const json = storage.getString(KEYS.BOOKMARKS);
+  if (!json) return [];
+  try {
+    return JSON.parse(json);
+  } catch {
+    return [];
+  }
+};
+
+// Toggle bookmark: Adds if not exists, removes if exists
+export const toggleBookmark = (item: Omit<BookmarkItem, 'timestamp'>): boolean => {
+  const currentList = getBookmarks();
+  const exists = currentList.some((b) => b.id === item.id);
+
+  let updatedList: BookmarkItem[];
+  if (exists) {
+    updatedList = currentList.filter((b) => b.id !== item.id);
+  } else {
+    updatedList = [
+      { ...item, timestamp: Date.now() },
+      ...currentList,
+    ];
+  }
+
+  storage.set(KEYS.BOOKMARKS, JSON.stringify(updatedList));
+  return !exists; // Returns true if added, false if removed
+};
+
+// Check if bookmark exists
+export const isBookmarked = (id: string): boolean => {
+  const currentList = getBookmarks();
+  return currentList.some((b) => b.id === id);
+};

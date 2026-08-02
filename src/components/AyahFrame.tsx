@@ -32,7 +32,7 @@ export default function AyahFrame({
       <Text
         style={{
           fontSize: size * 0.34,
-          color: "#6E4C1E",
+          color: "#065f46",
           fontWeight: "500",
         }}
       >

@@ -11,7 +11,6 @@ interface Props {
 }
 
 export default function QuickAccessFrame({
-    englishName,
     arabicName,
     html,
     onPress,

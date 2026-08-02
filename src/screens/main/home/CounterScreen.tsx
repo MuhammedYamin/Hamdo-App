@@ -7,17 +7,16 @@ import {
     Pressable,
     ScrollView,
     Modal,
-    PanResponder
+  PanResponder,
+    TouchableOpacity
 } from "react-native";
 import { LinearGradient } from "react-native-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { Image, TouchableOpacity } from "react-native";
 import { useRef, useState, useEffect } from "react";
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import Sound from 'react-native-sound';
 import Text from '../../../components/TextWrapper';
-import Svg, { Defs, RadialGradient, Stop, Circle } from "react-native-svg";
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useSettings } from "../../../hooks/useSettings";
@@ -36,9 +35,8 @@ interface AdhkarItem {
 
 export default function CounterScreen() {
     const navigation = useNavigation();
-    const scrollY = useRef(new Animated.Value(0)).current;
     const [maxCount, setMaxCount] = useState("100");
-    const [bgImage, setBgImage] = useState(require("../../../../assets/images/ziker_bg.webp"));
+    const [bgImage] = useState(require("../../../../assets/images/ziker_bg.webp"));
     const scaleAnim = useRef(new Animated.Value(1)).current;
     const themes = [
         { id: 1, img: require('../../../../assets/images/ball1.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
@@ -165,8 +163,8 @@ export default function CounterScreen() {
                 Animated.spring(panY, {
                     toValue: 0,
                     useNativeDriver: true,
-                    damping: 50,      // Control bounciness 
-                    stiffness: 250,    // Control speed 
+                    damping: 50,      // Control bounciness
+                    stiffness: 250,    // Control speed
                     mass: 1,
                 })
             ]).start();
@@ -321,7 +319,8 @@ export default function CounterScreen() {
 
 
             {/* 2. FIXED HEADER */}
-            <SafeAreaView className="flex-1">
+        <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
+
             <View className="flex-row justify-between items-center px-6  mb-9 mt-8">
                 <View className="flex-row items-center">
                     <TouchableOpacity onPress={() => navigation.goBack()} className="w-10 h-10 bg-white/20 rounded-full items-center justify-center">
@@ -359,7 +358,7 @@ export default function CounterScreen() {
             </View>
 
 
-           <View className="flex-1">
+
             <View className="bg-white flex-1 rounded-t-[40px] overflow-hidden">
                 <Pressable onPress={handleIncrement} className="flex-1">
                     <ImageBackground
@@ -425,7 +424,7 @@ export default function CounterScreen() {
                             {/* Dynamic text size scaling */}
                             <Text
                                 className="font-black text-gray-800 interpretation-none"
-                                style={{ 
+                                style={{
                                     fontSize: isSmallScreen ? 85 : 110,
                                     includeFontPadding: false,
                                     lineHeight: isSmallScreen ? 95 : 120
@@ -435,7 +434,7 @@ export default function CounterScreen() {
                             </Text>
 
                             {/* Main Animated Counter Ball */}
-                            <Pressable 
+                            <Pressable
                                 onPress={() => {
                                     bounceBall();
                                     handleIncrement();
@@ -569,8 +568,8 @@ export default function CounterScreen() {
                     </Animated.View>
                 </View>
             </Modal>
-        </View>
-            </SafeAreaView>
+
+        </SafeAreaView>
         </View>
     );
 }

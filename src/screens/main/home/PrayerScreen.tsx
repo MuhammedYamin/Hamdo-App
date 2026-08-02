@@ -252,8 +252,8 @@ const PrayerScreen = () => {
                 />
 
                 {/* 2. FIXED HEADER */}
-                <SafeAreaView className="flex-1">
-                    <View className="flex-row justify-between items-center px-6 mb-9 mt-10">
+          <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
+            <View className="flex-row justify-between items-center px-6 mb-9 mt-10">
 
                         {/* LEFT */}
                         <TouchableOpacity

@@ -10,7 +10,7 @@ import {
     Animated,
   TouchableOpacity,
   Platform,
-  ActivityIndicator
+  ActivityIndicator,
 } from "react-native";
 import { LinearGradient } from "react-native-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
@@ -20,12 +20,14 @@ import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import Text from "../../../../components/TextWrapper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { quranDbService } from "../../../../services/quranDbService";
-import { SurahRow, JuzRow, SurahItem, JuzListItem } from "./QuranRowRender";
+import { SurahRow, JuzRow, SurahItem, JuzListItem, SavedRowItem } from "./QuranRowRender";
 import QuickAccessFrame from "../../../../components/QuickAccessSurahFrame";
+import { getLastReadSurah } from "../../../../utils/storage";
+import { useFocusEffect } from "@react-navigation/native";
+import { getBookmarks, toggleBookmark } from "../../../../utils/storage";
+import { BookmarkItem } from '../../../../utils/storage';
 
-// IMPORTANT: Ensure fontCss is imported from your font constants or service file
-// Example import path (adjust to your project structure):
-// import { fontCss } from "../../../../constants/quranFonts";
+
 const fontCss = Platform.select({
     android: `
         @font-face {
@@ -46,10 +48,10 @@ const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window");
 type TabType = "Surah" | "Juz" | "Audio" | "Saved";
 
 const PLACEHOLDERS: Record<TabType, string> = {
-    Surah: "Search name or number...",
-    Juz: "Search by Juz or Surah name...",
-    Audio: "Search audio recordings...",
-    Saved: "Search saved items...",
+    Surah: "Search surah name or number",
+    Juz: "Search juz or surah",
+    Audio: "Search recitations",
+    Saved: "Search bookmarks or page",
 };
 
 const TAB_ORDER: Record<TabType, number> = {
@@ -75,8 +77,9 @@ export default function QuranHomeScreen() {
     const tabScaleX = useRef(new Animated.Value(1)).current;
     const [showPager, setShowPager] = useState(false);
     const isAnimating = useRef(false);
-  const isUserDragging = useRef(false);
-  const [isLoading, setIsLoading] = useState(true);
+    const isUserDragging = useRef(false);
+    const [isLoading, setIsLoading] = useState(true);
+    const [savedBookmarks, setSavedBookmarks] = useState<BookmarkItem[]>([]);
 
     const triggerHaptic = () => {
         ReactNativeHapticFeedback.trigger("impactLight", {
@@ -87,34 +90,45 @@ export default function QuranHomeScreen() {
 
     const tabProgress = useRef(new Animated.Value(0)).current;
 
-    useEffect(() => {
-        const targetValue = activeTab === "Surah" ? 0 : 1;
-        Animated.spring(tabProgress, {
-            toValue: targetValue,
-            friction: 8,
-            tension: 45,
-            useNativeDriver: true,
-        }).start();
-    }, [activeTab, tabProgress]);
-
     const fetchSurahData = useCallback(async () => {
-        if (allSurahs.length > 0) return;
         try {
-            const db = quranDbService.connectToDatabase();
-            const result = await db.execute(`
-                SELECT sora AS id, sora AS number, sora_name_ar AS name_ar, sora_name_en AS name_en, COUNT(id) AS total_verses
-                FROM quran GROUP BY sora ORDER BY sora ASC;
-            `);
-            if (result?.rows) {
-                const surahList = result.rows as unknown as SurahItem[];
-                setAllSurahs(surahList);
-                const quickIds = [36, 67, 56, 44, 32];
-                setQuickAccessSurahs(surahList.filter((s) => quickIds.includes(s.id)));
+            let surahList = allSurahs;
+
+            // Fetch from DB only if we haven't loaded the full list yet
+            if (surahList.length === 0) {
+                const db = quranDbService.connectToDatabase();
+                const result = await db.execute(`
+                    SELECT sora AS id, sora AS number, sora_name_ar AS name_ar, sora_name_en AS name_en, COUNT(id) AS total_verses
+                    FROM quran GROUP BY sora ORDER BY sora ASC;
+                `);
+
+                if (result?.rows) {
+                    surahList = result.rows as unknown as SurahItem[];
+                    setAllSurahs(surahList);
+                }
+            }
+
+            if (surahList.length > 0) {
+                const defaultQuickIds = [36, 67, 56, 44, 32];
+                const lastReadId = getLastReadSurah();
+
+                let combinedIds: number[] = [];
+                if (lastReadId && surahList.some((s) => s.id === lastReadId)) {
+                    combinedIds = [lastReadId, ...defaultQuickIds.filter((id) => id !== lastReadId)];
+                } else {
+                    combinedIds = defaultQuickIds;
+                }
+
+                const quickSurahsOrdered = combinedIds
+                    .map((id) => surahList.find((s) => s.id === id))
+                    .filter((s): s is SurahItem => s !== undefined);
+
+                setQuickAccessSurahs(quickSurahsOrdered);
             }
         } catch (error) {
             console.error("[Quran Home Surah Fetch Error]", error);
         }
-    }, [allSurahs.length]);
+    }, [allSurahs]);
 
     const fetchJuzData = useCallback(async () => {
         if (juzs.length > 0) return;
@@ -140,22 +154,13 @@ export default function QuranHomeScreen() {
         }
     }, [juzs.length]);
 
-    useEffect(() => {
-        const unsubscribe = navigation.addListener("transitionEnd", async () => {
-           setIsLoading(true);
-          await Promise.all([fetchSurahData(), fetchJuzData()]);
-          setShowPager(true);
-          setIsLoading(false);
-        });
-
-        return unsubscribe;
-    }, [navigation, fetchSurahData, fetchJuzData]);
-
     const filteredSurahs = useMemo(() => {
         const query = searchQuery.toLowerCase().trim();
         if (query === "") return allSurahs;
         return allSurahs.filter(
-            (surah) => surah.name_en.toLowerCase().includes(query) || surah.number.toString() === query
+            (surah) =>
+            surah.name_en.toLowerCase().includes(query) ||
+            surah.number.toString() === query
         );
     }, [searchQuery, allSurahs]);
 
@@ -169,9 +174,32 @@ export default function QuranHomeScreen() {
         );
     }, [searchQuery, juzs]);
 
+    const filteredBookmarks = useMemo(() => {
+        const query = searchQuery.toLowerCase().trim();
+        if (query === "") return savedBookmarks;
+
+        return savedBookmarks.filter((bookmark) => {
+            const surahNameEn = bookmark.surahNameEn?.toLowerCase() || "";
+            const surahNameAr = bookmark.surahNameAr?.toLowerCase() || "";
+            const verseText = bookmark.verseText?.toLowerCase() || "";
+            const pageNum = bookmark.pageNumber?.toString() || "";
+            const surahNum = bookmark.surahNumber?.toString() || "";
+            const verseNum = bookmark.verseNumber?.toString() || "";
+
+            return (
+                surahNameEn.includes(query) ||
+                surahNameAr.includes(query) ||
+                verseText.includes(query) ||
+                pageNum === query ||
+                surahNum === query ||
+                verseNum === query
+            );
+        });
+    }, [searchQuery, savedBookmarks]);
+
     const handleSurahPress = useCallback(
-        (surahId: number) => {
-            triggerHaptic();
+      (surahId: number) => {
+        triggerHaptic();
             navigation.navigate("QuranReader", { mode: "surah", targetId: surahId });
         },
         [navigation]
@@ -185,6 +213,22 @@ export default function QuranHomeScreen() {
         [navigation]
     );
 
+    const handleUnsave = useCallback((item: BookmarkItem) => {
+      toggleBookmark(item);
+      setSavedBookmarks(getBookmarks()); // Refresh MMKV list state
+    }, []);
+
+    const handleBookmarkItemPress = useCallback(
+      (item: BookmarkItem) => {
+        triggerHaptic();
+        navigation.navigate("QuranReader", {
+          mode: "page",
+          targetId: item.pageNumber || 1,
+        });
+      },
+      [navigation]
+    );
+
     const renderSurahRow = useCallback(
         ({ item }: { item: SurahItem }) => <SurahRow item={item} onPress={handleSurahPress} />,
         [handleSurahPress]
@@ -196,40 +240,6 @@ export default function QuranHomeScreen() {
     );
 
     const prevTabIndexRef = useRef(0);
-
-    useEffect(() => {
-        if (tabContainerWidthState === 0) return;
-
-        const tabWidth = tabContainerWidthState / 4;
-        const currentValidIndex = TAB_ORDER[activeTab];
-        const targetPosition = currentValidIndex * tabWidth + 1;
-        const indexDistance = Math.abs(currentValidIndex - prevTabIndexRef.current);
-        prevTabIndexRef.current = currentValidIndex;
-        const peakStretch = indexDistance === 0 ? 1 : 1 + Math.min(indexDistance * 0.12, 0.35);
-
-        Animated.parallel([
-            Animated.spring(tabPositionX, {
-                toValue: targetPosition,
-                useNativeDriver: true,
-                friction: 8,
-                tension: 40,
-            }),
-
-            Animated.sequence([
-                Animated.timing(tabScaleX, {
-                    toValue: peakStretch,
-                    duration: 90,
-                    useNativeDriver: true,
-                }),
-                Animated.spring(tabScaleX, {
-                    toValue: 1,
-                    useNativeDriver: true,
-                    friction: 6,
-                    tension: 45,
-                }),
-            ]),
-        ]).start();
-    }, [activeTab, tabContainerWidthState, tabPositionX, tabScaleX]);
 
     const handleTabSwitch = (tab: TabType) => {
         if (isAnimating.current || activeTab === tab) return;
@@ -267,6 +277,68 @@ export default function QuranHomeScreen() {
             <Text style={{ color: "#9CA3AF", fontSize: 13 }}>Coming Soon</Text>
         </View>
     );
+
+    useEffect(() => {
+        const targetValue = activeTab === "Surah" ? 0 : 1;
+        Animated.spring(tabProgress, {
+            toValue: targetValue,
+            friction: 8,
+            tension: 45,
+            useNativeDriver: true,
+        }).start();
+    }, [activeTab, tabProgress]);
+
+    useFocusEffect(
+        useCallback(() => {
+          fetchSurahData();
+          setSavedBookmarks(getBookmarks());
+        }, [fetchSurahData])
+    );
+
+    useEffect(() => {
+        if (tabContainerWidthState === 0) return;
+
+        const tabWidth = tabContainerWidthState / 4;
+        const currentValidIndex = TAB_ORDER[activeTab];
+        const targetPosition = currentValidIndex * tabWidth + 1;
+        const indexDistance = Math.abs(currentValidIndex - prevTabIndexRef.current);
+        prevTabIndexRef.current = currentValidIndex;
+        const peakStretch = indexDistance === 0 ? 1 : 1 + Math.min(indexDistance * 0.12, 0.35);
+
+        Animated.parallel([
+            Animated.spring(tabPositionX, {
+                toValue: targetPosition,
+                useNativeDriver: true,
+                friction: 8,
+                tension: 40,
+            }),
+
+            Animated.sequence([
+                Animated.timing(tabScaleX, {
+                    toValue: peakStretch,
+                    duration: 90,
+                    useNativeDriver: true,
+                }),
+                Animated.spring(tabScaleX, {
+                    toValue: 1,
+                    useNativeDriver: true,
+                    friction: 6,
+                    tension: 45,
+                }),
+            ]),
+        ]).start();
+    }, [activeTab, tabContainerWidthState, tabPositionX, tabScaleX]);
+
+    useEffect(() => {
+        const unsubscribe = navigation.addListener("transitionEnd", async () => {
+           setIsLoading(true);
+          await Promise.all([fetchSurahData(), fetchJuzData()]);
+          setShowPager(true);
+          setIsLoading(false);
+        });
+        return unsubscribe;
+    }, [navigation, fetchSurahData, fetchJuzData]);
+
 
     return (
         <View className="flex-1 bg-[#121212]">
@@ -468,8 +540,27 @@ export default function QuranHomeScreen() {
                                             <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
                                                 {currentTabTrack === "Audio" ? (
                                                     renderEmptyTabState("Audio Recitations", "headphones")
-                                                ) : currentTabTrack === "Saved" ? (
-                                                    renderEmptyTabState("Saved Verses", "bookmark-outline")
+                                            ) : currentTabTrack === "Saved" ? (
+                                              filteredBookmarks && filteredBookmarks.length > 0 ? (
+                                                    <FlatList
+                                                      data={filteredBookmarks}
+                                                      keyExtractor={(item) => item.id}
+                                                      renderItem={({ item }) => (
+                                                              <SavedRowItem
+                                                                item={item}
+                                                                onPress={handleBookmarkItemPress}
+                                                                onUnsave={handleUnsave}
+                                                              />
+                                                            )}
+                                                      contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
+                                                      showsVerticalScrollIndicator={false}
+                                                    />
+                                                  ) : (
+                                                    renderEmptyTabState(
+                                                                searchQuery ? "No Matching Bookmarks" : "Saved Verses",
+                                                                "bookmark-outline"
+                                                            )
+                                                  )
                                                 ) : (
                                                     <FlatList
                                                         data={trackData}
@@ -485,9 +576,9 @@ export default function QuranHomeScreen() {
                                                         ListHeaderComponent={
                                                             currentTabTrack === "Surah" && searchQuery === "" ? (
                                                                 <View className="mb-3">
-                                                                    <Text variant="medium" className="text-gray-800 text-[15px] mb-3 tracking-wide">
+                                                                    {/*<Text variant="medium" className="text-gray-800 text-[15px] mb-3 tracking-wide">
                                                                         Quick Access
-                                                                    </Text>
+                                                                    </Text>*/}
                                                                     <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
                                                                         {quickAccessSurahs.map((surah) => {
                                                                             const surahNum = surah.number || surah.id;
