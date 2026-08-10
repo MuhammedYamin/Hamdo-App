@@ -66,6 +66,8 @@ const KEYS = {
   REGIONAL_ENABLED: 'regional_enabled',
   LAST_READ_SURAH: 'last_read_surah_id',
   BOOKMARKS: 'quran_bookmarks_list',
+  READER_FONT_SIZE: 'reader_font_size',
+  SELECTED_RECITER: 'selected_reciter_id',
 };
 
 //  Type-Safe Parameter Enums
@@ -115,6 +117,7 @@ export interface BookmarkItem {
 
 //  Default fallbacks Tailored for global stability
 const DEFAULT_OFFSETS: ManualOffsets = { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
+const DEFAULT_FONT_SIZE = 20;
 
 // Regional defaults Fallback to a central location if no regional data is set
 export const getRegionalLocationSettings = (): RegionalLocationSettings => {
@@ -253,4 +256,22 @@ export const toggleBookmark = (item: Omit<BookmarkItem, 'timestamp'>): boolean =
 export const isBookmarked = (id: string): boolean => {
   const currentList = getBookmarks();
   return currentList.some((b) => b.id === id);
+};
+
+// Qur'an reader screen fontsize
+export const getReaderFontSize = (): number => {
+  return storage.getNumber(KEYS.READER_FONT_SIZE) ?? DEFAULT_FONT_SIZE;
+};
+
+export const saveReaderFontSize = (fontSize: number) => {
+  storage.set(KEYS.READER_FONT_SIZE, fontSize);
+};
+
+// Selected Reciter
+export const getSavedReciterId = (): string => {
+  return storage.getString(KEYS.SELECTED_RECITER) || 'alafasy';
+};
+
+export const saveSelectedReciterId = (reciterId: string) => {
+  storage.set(KEYS.SELECTED_RECITER, reciterId);
 };

@@ -1,17 +1,23 @@
 import "./global.css";
 import React, { useEffect, useState } from "react";
-import { View, ActivityIndicator, StyleSheet, Text, Dimensions } from "react-native";
+import { View, ActivityIndicator, StyleSheet, Text, Dimensions, AppState } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
+import { navigationRef, navigate } from './src/utils/navigationService';
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { LinearGradient } from 'react-native-linear-gradient';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 
+import TrackPlayer, { State } from 'react-native-track-player';
+
 import AuthNavigator from "./src/navigation/AuthStack";
 import TabNavigator from "./src/navigation/MainStack";
 import { mmkvPersister } from './src/api/persister';
-import { quranDbService } from './src/services/quranDbService'; 
+import { quranDbService } from './src/services/quranDbService';
+import { setupTrackPlayer } from './src/services/audioService';
+import { AudioProvider } from "./src/context/AudioContext";
+import { navigateToAudioPlayer } from './src/utils/navigationService';
 
 const Stack = createNativeStackNavigator();
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -27,26 +33,72 @@ const queryClient = new QueryClient({
   },
 });
 
+//  Hook to detect returning to the app from the Notification Bar
+function useNotificationNavigation() {
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (nextAppState) => {
+      if (nextAppState === 'active') {
+        try {
+          const state = await TrackPlayer.getPlaybackState();
+          const currentState = state.state ?? state; // Handles both v3 and v4 return objects
+
+          if (currentState === State.Playing || currentState === State.Paused) {
+            const activeIndex = await TrackPlayer.getActiveTrackIndex();
+            if (activeIndex !== undefined && activeIndex !== null) {
+              const track = await TrackPlayer.getTrack(activeIndex);
+
+              navigateToAudioPlayer(track?.surah, track?.reciter);
+            }
+          }
+        } catch (error) {
+          console.log('[NotificationNav] Error handling active state:', error);
+        }
+      }
+    });
+
+    return () => subscription.remove();
+  }, []);
+}
+
+// Inner Navigator Component where Navigation and Hooks exist safely
+function AppContent({ isAuthenticated }: { isAuthenticated: boolean }) {
+  useNotificationNavigation();
+
+  return (
+    <NavigationContainer ref={navigationRef}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {isAuthenticated ? (
+          <Stack.Screen name="MainTabs" component={TabNavigator} />
+        ) : (
+          <Stack.Screen name="AuthFlow" component={AuthNavigator} />
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
 export default function App() {
-  const isAuthenticated = true; 
+  const isAuthenticated = true;
   const [isDbReady, setIsDbReady] = useState(false);
 
   useEffect(() => {
     const bootstrapDataEngine = async () => {
       try {
         console.log('[Root App] Extracting/verifying background database...');
-      // 1. Quran DB (text, translations, metadata)
-      await quranDbService.initializeDatabase();
+        // 1. Quran DB (text, translations, metadata)
+        await quranDbService.initializeDatabase();
 
+        // 2. Setup TrackPlayer Audio Engine for Notification & Lockscreen controls
+        await setupTrackPlayer();
 
-            console.log('[Root App] All databases ready');
-        
+        console.log('[Root App] All databases ready');
+
         await new Promise<void>(resolve => setTimeout(resolve, 2000));
-        
+
         setIsDbReady(true);
       } catch (error) {
         console.error('[Root App] Boot error:', error);
-        setIsDbReady(true); 
+        setIsDbReady(true);
       }
     };
 
@@ -63,7 +115,7 @@ export default function App() {
           end={{ x: 1.2, y: 0.6 }}
           style={StyleSheet.absoluteFillObject}
         />
-        
+
         <View style={styles.centerBlock}>
           <View style={styles.spinnerRing}>
             <ActivityIndicator size="large" color="#E0F2FE" />
@@ -83,15 +135,9 @@ export default function App() {
         client={queryClient}
         persistOptions={{ persister: mmkvPersister }}
       >
-        <NavigationContainer initialState={undefined}>
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            {isAuthenticated ? (
-              <Stack.Screen name="MainTabs" component={TabNavigator} />
-            ) : (
-              <Stack.Screen name="AuthFlow" component={AuthNavigator} />
-            )}
-          </Stack.Navigator>
-        </NavigationContainer>
+        <AudioProvider>
+          <AppContent isAuthenticated={isAuthenticated} />
+        </AudioProvider>
       </PersistQueryClientProvider>
     </GestureHandlerRootView>
   );

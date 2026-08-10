@@ -11,7 +11,7 @@ export interface SurahPageInfo {
 export const SURAH_START_PAGES: SurahPageInfo[] = [
   { number: 1, nameTransliterated: 'Al-Fatiha', nameArabic: 'الفاتحة', startPage: 1 },
   { number: 2, nameTransliterated: 'Al-Baqarah', nameArabic: 'البقرة', startPage: 2 },
-  { number: 3, nameTransliterated: "Ali 'Imran", nameArabic: 'آل عمران', startPage: 50 },
+  { number: 3, nameTransliterated: "Ali Imran", nameArabic: 'آل عمران', startPage: 50 },
   { number: 4, nameTransliterated: "An-Nisa'", nameArabic: 'النساء', startPage: 77 },
   { number: 5, nameTransliterated: "Al-Ma'idah", nameArabic: 'المائدة', startPage: 106 },
   { number: 6, nameTransliterated: "Al-An'am", nameArabic: 'الأنعام', startPage: 128 },
@@ -37,7 +37,7 @@ export const SURAH_START_PAGES: SurahPageInfo[] = [
   { number: 26, nameTransliterated: "Ash-Shu'ara'", nameArabic: 'الشعراء', startPage: 367 },
   { number: 27, nameTransliterated: 'An-Naml', nameArabic: 'النمل', startPage: 377 },
   { number: 28, nameTransliterated: 'Al-Qasas', nameArabic: 'القصص', startPage: 385 },
-  { number: 29, nameTransliterated: "Al-'Ankabut", nameArabic: 'العنكبوت', startPage: 396 },
+  { number: 29, nameTransliterated: "Al-Ankabut", nameArabic: 'العنكبوت', startPage: 396 },
   { number: 30, nameTransliterated: 'Ar-Rum', nameArabic: 'الروم', startPage: 404 },
   { number: 31, nameTransliterated: 'Luqman', nameArabic: 'لقمان', startPage: 411 },
   { number: 32, nameTransliterated: 'As-Sajdah', nameArabic: 'السجدة', startPage: 415 },
@@ -88,7 +88,7 @@ export const SURAH_START_PAGES: SurahPageInfo[] = [
   { number: 77, nameTransliterated: 'Al-Mursalat', nameArabic: 'المرسلات', startPage: 580 },
   { number: 78, nameTransliterated: "An-Naba'", nameArabic: 'النبإ', startPage: 582 },
   { number: 79, nameTransliterated: "An-Nazi'at", nameArabic: 'النازعات', startPage: 583 },
-  { number: 80, nameTransliterated: "'Abasa", nameArabic: 'عبس', startPage: 585 },
+  { number: 80, nameTransliterated: "Abasa", nameArabic: 'عبس', startPage: 585 },
   { number: 81, nameTransliterated: 'At-Takwir', nameArabic: 'التكوير', startPage: 586 },
   { number: 82, nameTransliterated: 'Al-Infitar', nameArabic: 'الانفطار', startPage: 587 },
   { number: 83, nameTransliterated: 'Al-Mutaffifin', nameArabic: 'المطففين', startPage: 587 },
@@ -104,14 +104,14 @@ export const SURAH_START_PAGES: SurahPageInfo[] = [
   { number: 93, nameTransliterated: 'Ad-Duhaa', nameArabic: 'الضحى', startPage: 596 },
   { number: 94, nameTransliterated: 'Ash-Sharh', nameArabic: 'الشرح', startPage: 596 },
   { number: 95, nameTransliterated: 'At-Tin', nameArabic: 'التين', startPage: 597 },
-  { number: 96, nameTransliterated: "Al-'Alaq", nameArabic: 'العلق', startPage: 597 },
+  { number: 96, nameTransliterated: "Al-Alaq", nameArabic: 'العلق', startPage: 597 },
   { number: 97, nameTransliterated: 'Al-Qadr', nameArabic: 'القدر', startPage: 598 },
   { number: 98, nameTransliterated: 'Al-Bayyinah', nameArabic: 'البينة', startPage: 598 },
   { number: 99, nameTransliterated: 'Az-Zalzalah', nameArabic: 'الزلزلة', startPage: 599 },
-  { number: 100, nameTransliterated: "Al-'Adiyat", nameArabic: 'العاديات', startPage: 599 },
+  { number: 100, nameTransliterated: "Al-Adiyat", nameArabic: 'العاديات', startPage: 599 },
   { number: 101, nameTransliterated: "Al-Qari'ah", nameArabic: 'القارعة', startPage: 600 },
   { number: 102, nameTransliterated: 'At-Takathur', nameArabic: 'التكاثر', startPage: 600 },
-  { number: 103, nameTransliterated: "Al-'Asr", nameArabic: 'العصر', startPage: 601 },
+  { number: 103, nameTransliterated: "Al-Asr", nameArabic: 'العصر', startPage: 601 },
   { number: 104, nameTransliterated: 'Al-Humazah', nameArabic: 'الهمزة', startPage: 601 },
   { number: 105, nameTransliterated: 'Al-Fil', nameArabic: 'الفيل', startPage: 601 },
   { number: 106, nameTransliterated: 'Quraysh', nameArabic: 'قريش', startPage: 602 },
@@ -124,6 +124,14 @@ export const SURAH_START_PAGES: SurahPageInfo[] = [
   { number: 113, nameTransliterated: 'Al-Falaq', nameArabic: 'الفلق', startPage: 604 },
   { number: 114, nameTransliterated: 'An-Nas', nameArabic: 'الناس', startPage: 604 },
 ];
+
+/**
+ * Returns Surah info for a given Surah number (1 - 114).
+ */
+export const getSurahByNumber = (surahNumber: number): SurahPageInfo => {
+  const safeNumber = Math.max(1, Math.min(114, Math.round(surahNumber)));
+  return SURAH_START_PAGES[safeNumber - 1];
+};
 
 /**
  * Returns Surah info for a given page in the 604-page Madani Mushaf.

@@ -29,9 +29,9 @@ export type HomeStackParamList = {
 };
 
 export type ProfileStackParamList = {
-    ProfileMain: undefined; 
-    Settings: undefined;    
-    EditProfile: { userId: string }; 
+    ProfileMain: undefined;
+    Settings: undefined;
+    EditProfile: { userId: string };
     About: undefined;
     Terms: undefined;
     Privacy: undefined;
@@ -42,10 +42,14 @@ export type EmadrasaStackParamList = {
 }
 
 export type QuranStackParamList = {
-  QuranHome: undefined;    
-  QuranReader: {            
+  QuranHome: undefined;
+  QuranReader: {
     mode: 'surah' | 'juz' | 'page'; // Explicitly tells the service what to query
     targetId: number;               // The targeting DB structural database ID
   };
-  QuranSearch: undefined;   
+  QuranSearch: undefined;
+  AudioPlayer: {
+      surah?: any;
+      reciter?: any;
+    } | undefined;
 };

@@ -1,0 +1,430 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  View,
+  Text,
+  Modal,
+  Pressable,
+  TouchableOpacity,
+  ActivityIndicator,
+  ScrollView,
+  FlatList,
+  Platform,
+  Switch
+} from 'react-native';
+import TrackPlayer, {
+  usePlaybackState,
+  State,
+  Event,
+  useTrackPlayerEvents,
+} from 'react-native-track-player';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import { RECITERS, getAyahAudioUrl, Reciter } from '../utils/quranAudio';
+import WebView from 'react-native-webview';
+
+interface AyahAudioPlayerModalProps {
+  visible: boolean;
+  onClose: () => void;
+  surahNumber: number;
+  ayahNumber: number;
+  surahNameAr?: string;
+  ayahText?: string;
+  totalAyahsInSurah?: number;
+  onAyahChange?: (newSurah: number, newAyah: number) => void;
+  isDark?: boolean;
+}
+
+const getBaseUrl = (): string => {
+  return Platform.OS === 'android' ? 'file:///android_asset/' : '';
+};
+
+// CSS definition for local font loading inside WebViews
+const fontCss = Platform.select({
+  android: `
+    @font-face {
+      font-family: 'surah_names';
+      src: url('file:///android_asset/fonts/surah_names.ttf') format('truetype'),
+           url('file:///android_asset/surah_names.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+    }
+  `,
+  ios: `
+    @font-face {
+      font-family: 'surah_names';
+      src: url('surah_names.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+    }
+  `,
+});
+
+// Helper to convert Surah Number into surah_names ligature character
+const getSurahFontCode = (surahNum: number): string => {
+  if (!surahNum || surahNum < 1 || surahNum > 114) return '';
+  return `surah${String(surahNum).padStart(3, '0')}`;
+};
+
+// Helper to convert standard digits to Eastern Arabic numerals
+const toArabicDigits = (num: number): string => {
+  const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return String(num).replace(/[0-9]/g, (digit) => arabicDigits[parseInt(digit, 10)]);
+};
+
+export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
+  visible,
+  onClose,
+  surahNumber,
+  ayahNumber,
+  surahNameAr,
+  ayahText,
+  totalAyahsInSurah = 286,
+  onAyahChange,
+  isDark = false,
+}) => {
+  const [selectedReciter, setSelectedReciter] = useState<Reciter>(RECITERS[0]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isContinuous, setIsContinuous] = useState(false);
+  const [showReciterPicker, setShowReciterPicker] = useState(false);
+
+  const playerState = usePlaybackState();
+  const isPlaying = playerState.state === State.Playing;
+
+  const isContinuousRef = useRef(isContinuous);
+  const activeRequestIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    isContinuousRef.current = isContinuous;
+  }, [isContinuous]);
+
+  // Handle Next Ayah trigger
+  const handleNextAyah = useCallback(async () => {
+    if (isLoading) return;
+    if (ayahNumber < totalAyahsInSurah && onAyahChange) {
+      await TrackPlayer.reset();
+      onAyahChange(surahNumber, ayahNumber + 1);
+    }
+  }, [ayahNumber, totalAyahsInSurah, surahNumber, onAyahChange, isLoading]);
+
+  // Handle Previous Ayah trigger
+  const handlePreviousAyah = useCallback(async () => {
+    if (isLoading) return;
+    if (ayahNumber > 1 && onAyahChange) {
+      await TrackPlayer.reset();
+      onAyahChange(surahNumber, ayahNumber - 1);
+    }
+  }, [ayahNumber, surahNumber, onAyahChange, isLoading]);
+
+  // Synchronize system notification bar events
+  useTrackPlayerEvents(
+    [
+      Event.PlaybackQueueEnded,
+      Event.RemoteNext,
+      Event.RemotePrevious,
+    ],
+    (event) => {
+      if (event.type === Event.PlaybackQueueEnded && isContinuousRef.current) {
+        handleNextAyah();
+      } else if (event.type === Event.RemoteNext) {
+        handleNextAyah();
+      } else if (event.type === Event.RemotePrevious) {
+        handlePreviousAyah();
+      }
+    }
+  );
+
+  // Load and play Ayah audio with Notification Track Metadata
+  const loadAndPlayAudio = useCallback(async () => {
+    if (!surahNumber || !ayahNumber) return;
+
+    const currentRequestId = ++activeRequestIdRef.current;
+    setIsLoading(true);
+
+    try {
+      await TrackPlayer.reset();
+
+      const audioUrl = getAyahAudioUrl(surahNumber, ayahNumber, selectedReciter.path);
+
+      if (currentRequestId !== activeRequestIdRef.current) return;
+
+      await TrackPlayer.add({
+        id: `${surahNumber}-${ayahNumber}`,
+        url: audioUrl,
+        title: `${surahNameAr || `سورة ${surahNumber}`} - (آية ${ayahNumber})`,
+        artist: `HAMDO • ${selectedReciter.name}`,
+      });
+
+      if (currentRequestId !== activeRequestIdRef.current) {
+        await TrackPlayer.reset();
+        return;
+      }
+
+      setIsLoading(false);
+      await TrackPlayer.play();
+    } catch (error) {
+      console.error('[TrackPlayer] Error playing audio:', error);
+      setIsLoading(false);
+    }
+  }, [surahNumber, ayahNumber, selectedReciter, surahNameAr]);
+
+  // Close Modal Handler
+  const handleCloseModal = useCallback(async () => {
+    activeRequestIdRef.current++;
+    setIsLoading(false);
+    await TrackPlayer.reset();
+    onClose();
+  }, [onClose]);
+
+  // Manage lifecycle & Auto-play when Ayah changes
+  useEffect(() => {
+    if (visible && surahNumber && ayahNumber) {
+      loadAndPlayAudio();
+    } else {
+      activeRequestIdRef.current++;
+      TrackPlayer.reset();
+    }
+
+    return () => {
+      activeRequestIdRef.current++;
+      TrackPlayer.reset();
+    };
+  }, [visible, surahNumber, ayahNumber, loadAndPlayAudio, selectedReciter]);
+
+  // Toggle Play / Pause
+  const togglePlayPause = async () => {
+    if (isLoading) return;
+
+    if (isPlaying) {
+      await TrackPlayer.pause();
+    } else {
+      const state = await TrackPlayer.getPlaybackState();
+      if (state.state === State.Paused || state.state === State.Ready) {
+        await TrackPlayer.play();
+      } else {
+        await loadAndPlayAudio();
+      }
+    }
+  };
+
+  if (!visible) return null;
+
+  // Generate HTML for Surah Name Calligraphy
+  const getSurahCalligraphyHtml = (
+    surahCode: string,
+    cssFont: string,
+
+  ) => `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+      <style>
+        ${cssFont}
+        * { box-sizing: border-box; margin: 0; padding: 0;  }
+        body {
+          display: flex;
+          justify-content: right;
+          align-items: right;
+          height: 100vh;
+          background: transparent;
+          overflow: hidden;
+        }
+        .surah-calligraphy {
+          font-family: 'surah_names' !important;
+          font-size: 32px;
+          line-height: 1;
+          font-feature-settings: "liga" 1, "dlig" 1;
+          -webkit-font-feature-settings: "liga" 1, "dlig" 1;
+          text-rendering: optimizeLegibility;
+        }
+      </style>
+    </head>
+    <body>
+      <span class="surah-calligraphy">${surahCode}</span>
+    </body>
+    </html>
+  `;
+
+  const bgContainer = isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-100';
+  const textCardBg = isDark ? 'bg-slate-800/60 border-teal-500/30' : 'bg-teal-50/40 border-teal-600/20';
+  const textColor = isDark ? 'text-slate-100' : 'text-gray-800';
+  const iconColor = isDark ? '#94A3B8' : '#64748B';
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleCloseModal}>
+      <Pressable className="flex-1 justify-end bg-black/50" onPress={handleCloseModal}>
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          className={`rounded-t-3xl border-t px-5 pt-4 pb-6 ${bgContainer}`}
+        >
+          {/* Top Handle Bar */}
+          <View className="items-center mb-2">
+            <View className={`w-10 h-1 rounded-full ${isDark ? 'bg-slate-700' : 'bg-gray-300'}`} />
+          </View>
+
+          {/* Header Bar */}
+          <View className="flex-row items-center justify-between mb-3 px-1">
+            {/* Close Modal Button */}
+            <TouchableOpacity onPress={handleCloseModal} className="p-1">
+              <MaterialCommunityIcons name="close" size={24} color={iconColor} />
+            </TouchableOpacity>
+
+            {/* Surah Calligraphy Title & Ayah Badge */}
+
+                <View style={{ width: 130, height: 36, justifyContent: 'center' }}>
+                  <WebView
+                    originWhitelist={['*']}
+                    source={{
+                      html: getSurahCalligraphyHtml(
+                        getSurahFontCode(surahNumber),
+                        fontCss || '',
+                      ),
+                      baseUrl: getBaseUrl(),
+                    }}
+                    style={{ backgroundColor: 'transparent' }}
+                    scrollEnabled={false}
+                    showsVerticalScrollIndicator={false}
+                    showsHorizontalScrollIndicator={false}
+                    androidLayerType="hardware"
+                  />
+                </View>
+
+          </View>
+
+          {/* Styled Border Box with Madina Uthmanic Typography */}
+          <View className={`mb-5 mx-1 rounded-2xl border p-4 min-h-[80px] max-h-[140px] ${textCardBg}`}>
+            <ScrollView
+              nestedScrollEnabled={true}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 2 }}
+            >
+              <Text
+                className={`text-2xl text-center ${textColor}`}
+                style={{
+                  fontFamily: 'KfgqpcHafsUthmanicScriptRegular-nARZ1',
+                  writingDirection: 'rtl',
+                  lineHeight: 44,
+                  textAlign: 'center',
+                  includeFontPadding: false,
+                }}
+              >
+                {ayahText ? `${ayahText}${toArabicDigits(ayahNumber)}` : ''}
+              </Text>
+            </ScrollView>
+          </View>
+
+          {/* Player Controls */}
+          <View className="flex-row items-center justify-between px-2">
+            <View className="items-center justify-center">
+              <Text
+                className={`text-[9px] font-semibold text-center leading-tight mb-0.5 ${
+                  isContinuous
+                    ? isDark ? 'text-teal-400' : 'text-teal-700'
+                    : isDark ? 'text-slate-400' : 'text-gray-400'
+                }`}
+              >
+                Auto Next Ayah
+              </Text>
+              <Switch
+                value={isContinuous}
+                onValueChange={(val) => setIsContinuous(val)}
+                trackColor={{ false: isDark ? '#334155' : '#CBD5E1', true: '#0F766E' }}
+                thumbColor={isContinuous ? '#14B8A6' : '#94A3B8'}
+                ios_backgroundColor={isDark ? '#334155' : '#CBD5E1'}
+                style={Platform.OS === 'ios' ? { transform: [{ scaleX: 0.7 }, { scaleY: 0.7 }] } : { transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
+              />
+            </View>
+
+            {/* Previous Ayah Button */}
+            <TouchableOpacity
+              onPress={handlePreviousAyah}
+              disabled={isLoading || ayahNumber <= 1}
+              className={`p-2 ${isLoading || ayahNumber <= 1 ? 'opacity-30' : 'opacity-100'}`}
+            >
+              <MaterialCommunityIcons name="skip-previous" size={32} color={iconColor} />
+            </TouchableOpacity>
+
+            {/* Play/Pause Button */}
+            <TouchableOpacity
+              onPress={togglePlayPause}
+              disabled={isLoading}
+              className="w-14 h-14 rounded-full bg-teal-700 items-center justify-center shadow-md"
+            >
+              {isLoading ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <MaterialCommunityIcons
+                  name={isPlaying ? 'pause' : 'play'}
+                  size={32}
+                  color="#FFFFFF"
+                />
+              )}
+            </TouchableOpacity>
+
+            {/* Next Ayah Button */}
+            <TouchableOpacity
+              onPress={handleNextAyah}
+              disabled={isLoading || ayahNumber >= totalAyahsInSurah}
+              className={`p-2 ${isLoading || ayahNumber >= totalAyahsInSurah ? 'opacity-30' : 'opacity-100'}`}
+            >
+              <MaterialCommunityIcons name="skip-next" size={32} color={iconColor} />
+            </TouchableOpacity>
+
+            {/* Reciter Picker Button */}
+            <TouchableOpacity
+              onPress={() => setShowReciterPicker(true)}
+              className="p-2 items-center justify-center"
+            >
+              <MaterialCommunityIcons name="account-voice" size={26} color={iconColor} />
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Pressable>
+
+      {/* Reciter Selection Modal */}
+      <Modal
+        visible={showReciterPicker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowReciterPicker(false)}
+      >
+        <Pressable
+          className="flex-1 bg-black/60 justify-end"
+          onPress={() => setShowReciterPicker(false)}
+        >
+          <View className={`max-h-[50%] rounded-t-2xl p-5 ${bgContainer}`}>
+            <Text className={`text-base font-bold mb-4 ${textColor}`}>Select Reciters:</Text>
+            <FlatList
+              data={RECITERS}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => {
+                const isSelected = item.id === selectedReciter.id;
+                return (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setSelectedReciter(item);
+                      setShowReciterPicker(false);
+                    }}
+                    className={`py-3 px-4 rounded-xl mb-2 flex-row justify-between items-center ${
+                      isSelected ? 'bg-teal-700' : isDark ? 'bg-slate-800' : 'bg-gray-100'
+                    }`}
+                  >
+                    <Text
+                      className={`font-medium ${
+                        isSelected ? 'text-white font-bold' : textColor
+                      }`}
+                    >
+                      {item.name}
+                    </Text>
+                    {isSelected && (
+                      <MaterialCommunityIcons name="check" size={20} color="#FFFFFF" />
+                    )}
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          </View>
+        </Pressable>
+      </Modal>
+    </Modal>
+  );
+};

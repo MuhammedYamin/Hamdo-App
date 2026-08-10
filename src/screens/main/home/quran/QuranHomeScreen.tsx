@@ -20,12 +20,27 @@ import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import Text from "../../../../components/TextWrapper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { quranDbService } from "../../../../services/quranDbService";
-import { SurahRow, JuzRow, SurahItem, JuzListItem, SavedRowItem } from "./QuranRowRender";
+import { SurahRow, JuzRow, AudioRow, SurahItem, JuzListItem, SavedRowItem, AudioRowItem } from "./QuranRowRender";
 import QuickAccessFrame from "../../../../components/QuickAccessSurahFrame";
 import { getLastReadSurah } from "../../../../utils/storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { getBookmarks, toggleBookmark } from "../../../../utils/storage";
 import { BookmarkItem } from '../../../../utils/storage';
+import { SURAH_START_PAGES, SurahPageInfo } from "../../../../services/surahPageMapping";
+import { Reciter } from "../../../../utils/quranAudio";
+import TrackPlayer, { useIsPlaying } from 'react-native-track-player';
+import { useAudioContext } from "../../../../context/AudioContext";
+import { NowPlayingBanner } from "./NowPlayingBanner";
+
+
+const DEFAULT_RECITER: Reciter = {
+  id: "mishary",
+  name: "Mishary Rashid Alafasy",
+  path: "Alafasy_128kbps",
+  serverUrl: "https://server8.mp3quran.net/afs/",
+};
+
+
 
 
 const fontCss = Platform.select({
@@ -78,8 +93,16 @@ export default function QuranHomeScreen() {
     const [showPager, setShowPager] = useState(false);
     const isAnimating = useRef(false);
     const isUserDragging = useRef(false);
-    const [isLoading, setIsLoading] = useState(true);
-    const [savedBookmarks, setSavedBookmarks] = useState<BookmarkItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+    const { playing: isPlaying } = useIsPlaying();
+  const [savedBookmarks, setSavedBookmarks] = useState<BookmarkItem[]>([]);
+  const {
+      currentlyPlayingSurah,
+      setCurrentlyPlayingSurah,
+      selectedReciter,
+    } = useAudioContext();
+
+
 
     const triggerHaptic = () => {
         ReactNativeHapticFeedback.trigger("impactLight", {
@@ -88,13 +111,29 @@ export default function QuranHomeScreen() {
         });
     };
 
-    const tabProgress = useRef(new Animated.Value(0)).current;
+
+
+    const togglePlayPause = useCallback(async () => {
+      triggerHaptic();
+      if (isPlaying) {
+        await TrackPlayer.pause();
+      } else {
+        await TrackPlayer.play();
+      }
+    }, [isPlaying]);
+
+    const handleStopAudio = useCallback(async () => {
+      triggerHaptic();
+      await TrackPlayer.reset();
+      setCurrentlyPlayingSurah(null);
+    }, []);
+
+  const tabProgress = useRef(new Animated.Value(0)).current;
 
     const fetchSurahData = useCallback(async () => {
         try {
             let surahList = allSurahs;
 
-            // Fetch from DB only if we haven't loaded the full list yet
             if (surahList.length === 0) {
                 const db = quranDbService.connectToDatabase();
                 const result = await db.execute(`
@@ -197,6 +236,25 @@ export default function QuranHomeScreen() {
         });
     }, [searchQuery, savedBookmarks]);
 
+
+
+    const filteredAudioSurahs = useMemo<AudioRowItem[]>(() => {
+      if (!searchQuery || !searchQuery.trim()) {
+        return SURAH_START_PAGES;
+      }
+      const query = searchQuery.toLowerCase().trim();
+      return SURAH_START_PAGES.filter(
+        (surah: AudioRowItem) =>
+          surah.nameTransliterated.toLowerCase().includes(query) ||
+          surah.number.toString() === query ||
+          surah.nameArabic.includes(query)
+      );
+    }, [searchQuery]);
+
+
+
+
+
     const handleSurahPress = useCallback(
       (surahId: number) => {
         triggerHaptic();
@@ -213,9 +271,22 @@ export default function QuranHomeScreen() {
         [navigation]
     );
 
+
+    const handleAudioPress = useCallback(
+      (item: AudioRowItem) => {
+        triggerHaptic();
+        setCurrentlyPlayingSurah(item);
+        navigation.navigate("AudioPlayer", {
+          surah: item,
+          reciter: selectedReciter
+        });
+      },
+      [navigation, selectedReciter]
+    );
+
     const handleUnsave = useCallback((item: BookmarkItem) => {
       toggleBookmark(item);
-      setSavedBookmarks(getBookmarks()); // Refresh MMKV list state
+      setSavedBookmarks(getBookmarks());
     }, []);
 
     const handleBookmarkItemPress = useCallback(
@@ -237,6 +308,14 @@ export default function QuranHomeScreen() {
     const renderJuzRow = useCallback(
         ({ item }: { item: JuzListItem }) => <JuzRow item={item} onPress={handleJuzPress} />,
         [handleJuzPress]
+    );
+
+
+    const renderAudioRow = useCallback(
+      ({ item }: { item: AudioRowItem }) => (
+        <AudioRow item={item} onPress={handleAudioPress} />
+      ),
+      [handleAudioPress]
     );
 
     const prevTabIndexRef = useRef(0);
@@ -339,7 +418,6 @@ export default function QuranHomeScreen() {
         return unsubscribe;
     }, [navigation, fetchSurahData, fetchJuzData]);
 
-
     return (
         <View className="flex-1 bg-[#121212]">
             <LinearGradient
@@ -351,7 +429,7 @@ export default function QuranHomeScreen() {
             />
 
             <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
-                {/* HEADER */}
+
                 <View className="flex-row justify-between items-center px-6 mb-6 mt-4">
                     <TouchableOpacity
                         onPress={() => {
@@ -370,10 +448,10 @@ export default function QuranHomeScreen() {
                     <View className="w-10" />
                 </View>
 
-                {/* MAIN CONTENT CARD CONTAINER */}
+
                 <View className="flex-1 bg-white rounded-t-[40px] overflow-hidden shadow-2xl">
                     <ImageBackground source={bgImage} resizeMode="cover" className="flex-1 w-full">
-                        {/* INPUT CONTROL */}
+
                         <View style={{ paddingHorizontal: 24, paddingTop: 24 }}>
                             <View
                                 style={{
@@ -473,9 +551,20 @@ export default function QuranHomeScreen() {
                                     })}
                                 </View>
                             </View>
-                        </View>
+              </View>
 
-                        {/* PAGED CONTAINER SCROLLVIEW */}
+
+              <NowPlayingBanner
+                currentlyPlayingSurah={currentlyPlayingSurah}
+                selectedReciter={selectedReciter}
+                isPlaying={Boolean(isPlaying)}
+                triggerHaptic={triggerHaptic}
+                togglePlayPause={togglePlayPause}
+                handleStopAudio={handleStopAudio}
+                navigation={navigation}
+              />
+
+
                         <View style={{ flex: 1 }}>
                         {isLoading ? (
                                <View
@@ -534,13 +623,14 @@ export default function QuranHomeScreen() {
                                         } else if (currentTabTrack === "Juz") {
                                             trackData = filteredJuzs;
                                             trackRenderRow = renderJuzRow;
-                                        }
+                                        } else if (currentTabTrack === "Audio") {
+                                                trackData = filteredAudioSurahs;
+                                                trackRenderRow = renderAudioRow;
+                                            }
 
                                         return (
                                             <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
-                                                {currentTabTrack === "Audio" ? (
-                                                    renderEmptyTabState("Audio Recitations", "headphones")
-                                            ) : currentTabTrack === "Saved" ? (
+                                                { currentTabTrack === "Saved" ? (
                                               filteredBookmarks && filteredBookmarks.length > 0 ? (
                                                     <FlatList
                                                       data={filteredBookmarks}
@@ -564,7 +654,7 @@ export default function QuranHomeScreen() {
                                                 ) : (
                                                     <FlatList
                                                         data={trackData}
-                                                        keyExtractor={(item) => String(item?.id ?? Math.random())}
+                                                        keyExtractor={(item, index) => String(item?.number ?? item?.id ?? index)}
                                                         renderItem={trackRenderRow}
                                                         contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
                                                         showsVerticalScrollIndicator={false}
@@ -574,60 +664,58 @@ export default function QuranHomeScreen() {
                                                         windowSize={3}
                                                         updateCellsBatchingPeriod={40}
                                                         ListHeaderComponent={
-                                                            currentTabTrack === "Surah" && searchQuery === "" ? (
-                                                                <View className="mb-3">
-                                                                    {/*<Text variant="medium" className="text-gray-800 text-[15px] mb-3 tracking-wide">
-                                                                        Quick Access
-                                                                    </Text>*/}
-                                                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
-                                                                        {quickAccessSurahs.map((surah) => {
-                                                                            const surahNum = surah.number || surah.id;
-                                                                            const surahFontCode = `surah${String(surahNum).padStart(3, '0')}`;
+                                                          currentTabTrack === "Surah" && searchQuery === "" ? (
+                                                            <View className="mb-3">
+                                                              <ScrollView horizontal showsHorizontalScrollIndicator={false} nestedScrollEnabled>
+                                                                {quickAccessSurahs.map((surah) => {
+                                                                  const surahNum = surah.number || surah.id;
+                                                                  const surahFontCode = `surah${String(surahNum).padStart(3, '0')}`;
 
-                                                                            const quickAccessHtml = `
-                                                                                <!DOCTYPE html>
-                                                                                <html>
-                                                                                <head>
-                                                                                    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-                                                                                    <style>
-                                                                                        ${fontCss}
-                                                                                        * { box-sizing: border-box; margin: 0; padding: 0; }
-                                                                                        body {
-                                                                                            display: flex;
-                                                                                            justify-content: center;
-                                                                                            align-items: center;
-                                                                                            height: 100vh;
-                                                                                            background: transparent;
-                                                                                            overflow: hidden;
-                                                                                        }
-                                                                                        .quick-surah-icon {
-                                                                                            font-family: 'surah_names' !important;
-                                                                                            font-size: 50px;                                                                                            color: #065f46;
-                                                                                            line-height: 1;
-                                                                                            font-feature-settings: "liga" 1, "dlig" 1;
-                                                                                            -webkit-font-feature-settings: "liga" 1, "dlig" 1;
-                                                                                            text-rendering: optimizeLegibility;
-                                                                                        }
-                                                                                    </style>
-                                                                                </head>
-                                                                                <body>
-                                                                                    <span class="quick-surah-icon">${surahFontCode}</span>
-                                                                                </body>
-                                                                                </html>
-                                                                            `;
+                                                                  const quickAccessHtml = `
+                                                                    <!DOCTYPE html>
+                                                                    <html>
+                                                                    <head>
+                                                                      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+                                                                      <style>
+                                                                        ${fontCss}
+                                                                        * { box-sizing: border-box; margin: 0; padding: 0; }
+                                                                        body {
+                                                                          display: flex;
+                                                                          justify-content: center;
+                                                                          align-items: center;
+                                                                          height: 100vh;
+                                                                          background: transparent;
+                                                                          overflow: hidden;
+                                                                        }
+                                                                        .quick-surah-icon {
+                                                                          font-family: 'surah_names' !important;
+                                                                          font-size: 50px;
+                                                                          color: #065f46;
+                                                                          line-height: 1;
+                                                                          font-feature-settings: "liga" 1, "dlig" 1;
+                                                                          -webkit-font-feature-settings: "liga" 1, "dlig" 1;
+                                                                          text-rendering: optimizeLegibility;
+                                                                        }
+                                                                      </style>
+                                                                    </head>
+                                                                    <body>
+                                                                      <span class="quick-surah-icon">${surahFontCode}</span>
+                                                                    </body>
+                                                                    </html>
+                                                                  `;
 
-                                                                            return (
-                                                                                <QuickAccessFrame
-                                                                                    key={`quick-${surah.id}`}
-                                                                                    englishName={surah.name_en}
-                                                                                    html={quickAccessHtml}
-                                                                                    onPress={() => handleSurahPress(surah.id)}
-                                                                                />
-                                                                            );
-                                                                        })}
-                                                                    </ScrollView>
-                                                                </View>
-                                                            ) : null
+                                                                  return (
+                                                                    <QuickAccessFrame
+                                                                      key={`quick-${surah.id}`}
+                                                                      englishName={surah.name_en}
+                                                                      html={quickAccessHtml}
+                                                                      onPress={() => handleSurahPress(surah.id)}
+                                                                    />
+                                                                  );
+                                                                })}
+                                                              </ScrollView>
+                                                            </View>
+                                                          ) : null
                                                         }
                                                     />
                                                 )}
