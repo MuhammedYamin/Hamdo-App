@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,8 @@ import {
   FlatList,
   TouchableWithoutFeedback,
   ActivityIndicator,
+  PanResponder,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -32,43 +34,73 @@ import {
   getSavedReciterId,
   saveSelectedReciterId,
 } from '../../../../utils/storage';
+import { isNetworkConnected, showOfflineToast } from '../../../../utils/network';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const DEFAULT_FALLBACK_RECITER =
+  RECITERS.find((r) => r.id === 'mishary' || r.name.toLowerCase().includes('mishary')) ||
+  RECITERS[0];
 
 type AudioPlayerRouteProp = RouteProp<
   { AudioPlayer: { surah: SurahPageInfo } },
   'AudioPlayer'
 >;
 
+// Fast verification with a 5-second timeout to prevent infinite spinning
+const verifyAudioUrl = async (url: string, timeoutMs = 5000): Promise<{ ok: boolean; isOffline: boolean }> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(url, { method: 'HEAD', signal: controller.signal });
+    clearTimeout(timer);
+    return { ok: response.ok, isOffline: false };
+  } catch (err: any) {
+    clearTimeout(timer);
+    const connected = await isNetworkConnected();
+    if (!connected || err?.name === 'AbortError') {
+      return { ok: false, isOffline: true };
+    }
+    return { ok: false, isOffline: false };
+  }
+};
+
 export const AudioPlayerScreen = () => {
   const navigation = useNavigation();
   const route = useRoute<AudioPlayerRouteProp>();
   const { surah: initialSurah } = route.params;
 
-  // Active Surah State & Track Switch Ref Lock
-  const [currentSurah, setCurrentSurah] = useState<SurahPageInfo>(initialSurah);
+  const isFallingBackRef = useRef(false);
   const isChangingTrackRef = useRef(false);
 
-  // Sync state if route params change on re-navigation
+  const [currentSurah, setCurrentSurah] = useState<SurahPageInfo>(initialSurah);
+
+  const prevInitialSurahNumberRef = useRef(initialSurah?.number);
   useEffect(() => {
-    if (initialSurah && initialSurah.number !== currentSurah.number) {
+    if (initialSurah && initialSurah.number !== prevInitialSurahNumberRef.current) {
+      prevInitialSurahNumberRef.current = initialSurah.number;
       setCurrentSurah(initialSurah);
     }
-  }, [initialSurah, currentSurah.number]);
+  }, [initialSurah]);
 
-  // Track Player Hooks
   const playbackState = usePlaybackState();
   const { position, duration } = useProgress();
 
-  // Selected Reciter (Default: Mishary Rashid Alafasy)
   const [selectedReciter, setSelectedReciter] = useState<Reciter>(() => {
     const savedId = getSavedReciterId();
-    return RECITERS.find((r) => r.id === savedId) || RECITERS[0];
+    const validReciters = RECITERS.filter((r) => Boolean(r.serverUrl));
+    return validReciters.find((r) => r.id === savedId) || DEFAULT_FALLBACK_RECITER;
   });
+
+  const selectedReciterRef = useRef(selectedReciter);
+  useEffect(() => {
+    selectedReciterRef.current = selectedReciter;
+  }, [selectedReciter]);
+
   const [isReciterModalVisible, setIsReciterModalVisible] = useState(false);
   const [isLoadingTrack, setIsLoadingTrack] = useState(true);
 
-  // Dynamic Audio URL
   const currentAudioUrl = getSurahAudioUrl(
     currentSurah.number,
     selectedReciter.serverUrl
@@ -77,7 +109,6 @@ export const AudioPlayerScreen = () => {
   const surahFontCode = `surah${String(currentSurah.number).padStart(3, '0')}`;
   const cardSize = SCREEN_WIDTH - 64;
 
-  // Track Player State Handling
   const currentState =
     typeof playbackState === 'object' ? playbackState.state : playbackState;
   const isPlaying = currentState === State.Playing;
@@ -88,12 +119,12 @@ export const AudioPlayerScreen = () => {
 
   const progressRatio = duration > 0 ? position / duration : 0;
 
-  // Playback Control States & Refs
   const [isAutoPlayNext, setIsAutoPlayNext] = useState(true);
   const [isRepeatSurah, setIsRepeatSurah] = useState(false);
 
   const isAutoPlayNextRef = useRef(isAutoPlayNext);
   const isRepeatSurahRef = useRef(isRepeatSurah);
+  const positionX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     isAutoPlayNextRef.current = isAutoPlayNext;
@@ -103,82 +134,209 @@ export const AudioPlayerScreen = () => {
     isRepeatSurahRef.current = isRepeatSurah;
   }, [isRepeatSurah]);
 
-  // Event Listener for Track Completion
-  useTrackPlayerEvents([Event.PlaybackQueueEnded], async (event) => {
-    if (event.type === Event.PlaybackQueueEnded) {
-      if (isRepeatSurahRef.current) {
-        await TrackPlayer.seekTo(0);
-        await TrackPlayer.play();
-      } else if (isAutoPlayNextRef.current) {
-        if (currentSurah.number < 114) {
+  // Next / Previous Handlers
+  const handleNextSurah = useCallback(async () => {
+    if (isChangingTrackRef.current || currentSurah.number >= 114) return;
+
+    const connected = await isNetworkConnected();
+    if (!connected) {
+      showOfflineToast('No internet connection.');
+      return;
+    }
+
+    isChangingTrackRef.current = true;
+    const nextSurah = getSurahByNumber(currentSurah.number + 1);
+    if (nextSurah) {
+      setCurrentSurah(nextSurah);
+    } else {
+      isChangingTrackRef.current = false;
+    }
+  }, [currentSurah.number]);
+
+  const handlePreviousSurah = useCallback(async () => {
+    if (isChangingTrackRef.current || currentSurah.number <= 1) return;
+
+    const connected = await isNetworkConnected();
+    if (!connected) {
+      showOfflineToast('No internet connection.');
+      return;
+    }
+
+    isChangingTrackRef.current = true;
+    const prevSurah = getSurahByNumber(currentSurah.number - 1);
+    if (prevSurah) {
+      setCurrentSurah(prevSurah);
+    } else {
+      isChangingTrackRef.current = false;
+    }
+  }, [currentSurah.number]);
+
+  const handleNextRef = useRef(handleNextSurah);
+  const handlePrevRef = useRef(handlePreviousSurah);
+
+  const fallbackToDefaultReciter = useCallback(async () => {
+    if (isFallingBackRef.current) return;
+
+    const connected = await isNetworkConnected();
+    if (!connected) {
+      showOfflineToast('No internet connection.');
+      return;
+    }
+
+    if (selectedReciterRef.current.id === DEFAULT_FALLBACK_RECITER.id) {
+      showOfflineToast('Audio unavailable for this Surah at the moment.');
+      return;
+    }
+
+    isFallingBackRef.current = true;
+
+    try {
+      await TrackPlayer.reset();
+    } catch (e) {
+      console.warn('[AUDIO] Error resetting player during fallback:', e);
+    }
+
+    showOfflineToast(
+      `Audio unavailable for ${selectedReciterRef.current.name}. Switched to Mishary Alafasy.`
+    );
+
+    setSelectedReciter(DEFAULT_FALLBACK_RECITER);
+    saveSelectedReciterId(DEFAULT_FALLBACK_RECITER.id);
+
+    setTimeout(() => {
+      isFallingBackRef.current = false;
+    }, 1000);
+  }, []);
+
+  // Event Listeners
+  useTrackPlayerEvents(
+    [Event.PlaybackQueueEnded, Event.PlaybackError],
+    async (event) => {
+      if (event.type === Event.PlaybackQueueEnded) {
+        if (isRepeatSurahRef.current) {
+          await TrackPlayer.seekTo(0);
+          await TrackPlayer.play();
+        } else if (isAutoPlayNextRef.current && currentSurah.number < 114) {
           handleNextSurah();
         }
+      } else if (event.type === Event.PlaybackError) {
+        console.error('[AUDIO ERROR] Playback error event:', event);
+        const connected = await isNetworkConnected();
+
+        if (!connected) {
+          showOfflineToast('No internet connection.');
+          try {
+            await TrackPlayer.pause();
+          } catch (e) {}
+        } else {
+          await fallbackToDefaultReciter();
+        }
       }
     }
-  });
+  );
 
   useEffect(() => {
-    let isMounted = true;
+    handleNextRef.current = handleNextSurah;
+    handlePrevRef.current = handlePreviousSurah;
+  }, [handleNextSurah, handlePreviousSurah]);
 
-    async function loadAndPlaySurah() {
-      try {
-        setIsLoadingTrack(true);
-        // 1. Initialize player using your audioService setup
-        const isReady = await setupTrackPlayer();
-        if (!isReady) {
-          if (isMounted) setIsLoadingTrack(false);
-          return;
-        }
-
-        // 2. CHECK IF CURRENTLY PLAYING DISPATCHED TRACK MATCHES
-        const currentTrack = await TrackPlayer.getActiveTrack();
-        const targetTrackId = `surah-${currentSurah.number}-${selectedReciter.id}`;
-
-        if (currentTrack && currentTrack.id === targetTrackId) {
-          // Track is already loaded and playing/paused. Do NOT reset or restart!
-          if (isMounted) setIsLoadingTrack(false);
-          isChangingTrackRef.current = false;
-          return;
-        }
-
-        // 3. Clear old queue
-        await TrackPlayer.reset();
-
-        // 4. Add surah audio track
-        await TrackPlayer.add({
-          id: targetTrackId,
-          url: currentAudioUrl,
-          title: currentSurah.nameTransliterated,
-          artist: selectedReciter.name,
-          album: `Surah ${currentSurah.number}`,
-          surah: currentSurah,
-            reciter: selectedReciter,
-        });
-
-        // 5. Play track
-        await TrackPlayer.play();
-      } catch (error) {
-        console.error('[AUDIO ERROR] Failed to play track:', error);
-      } finally {
-        if (isMounted) {
-          setIsLoadingTrack(false);
-        }
-        isChangingTrackRef.current = false;
+  // Main Track Loading Logic
+  const loadAndPlaySurah = useCallback(async () => {
+    setIsLoadingTrack(true);
+    try {
+      const connected = await isNetworkConnected();
+      if (!connected) {
+        showOfflineToast('No internet connection.');
+        return;
       }
+
+      const { ok: isUrlValid, isOffline } = await verifyAudioUrl(currentAudioUrl);
+
+      if (isOffline) {
+        showOfflineToast('No internet connection.');
+        return;
+      }
+
+      if (!isUrlValid) {
+        console.warn(`[AUDIO] URL unreachable: ${currentAudioUrl}`);
+        if (selectedReciter.id !== DEFAULT_FALLBACK_RECITER.id) {
+          await fallbackToDefaultReciter();
+        } else {
+          showOfflineToast('Audio currently unavailable for this Surah.');
+        }
+        return;
+      }
+
+      const isReady = await setupTrackPlayer();
+      if (!isReady) return;
+
+      const currentTrack = await TrackPlayer.getActiveTrack();
+      const targetTrackId = `surah-${currentSurah.number}-${selectedReciter.id}`;
+
+      if (currentTrack && currentTrack.id === targetTrackId) {
+        return;
+      }
+
+      await TrackPlayer.reset();
+      await TrackPlayer.add({
+        id: targetTrackId,
+        url: currentAudioUrl,
+        title: currentSurah.nameTransliterated,
+        artist: selectedReciter.name,
+        album: `Surah ${currentSurah.number}`,
+        surah: currentSurah,
+        reciter: selectedReciter,
+      });
+
+      await TrackPlayer.play();
+    } catch (error) {
+      console.warn('[AUDIO ERROR] Failed to load or play track:', error);
+      const connected = await isNetworkConnected();
+      if (!connected) {
+        showOfflineToast('No internet connection.');
+      } else if (selectedReciter.id !== DEFAULT_FALLBACK_RECITER.id) {
+        await fallbackToDefaultReciter();
+      }
+    } finally {
+      setIsLoadingTrack(false);
+      isChangingTrackRef.current = false;
     }
+  }, [currentSurah, selectedReciter, currentAudioUrl, fallbackToDefaultReciter]);
 
+  useEffect(() => {
     loadAndPlaySurah();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [currentSurah, selectedReciter, currentAudioUrl]);
+  }, [loadAndPlaySurah]);
 
   const togglePlayPause = async () => {
     try {
       if (isPlaying) {
         await TrackPlayer.pause();
       } else {
+        const connected = await isNetworkConnected();
+        if (!connected) {
+          showOfflineToast('No internet connection.');
+          return;
+        }
+
+        const currentTrack = await TrackPlayer.getActiveTrack();
+        const targetTrackId = `surah-${currentSurah.number}-${selectedReciter.id}`;
+
+        // If track failed to load previously due to offline state, retry loading now
+        if (!currentTrack || currentTrack.id !== targetTrackId) {
+          await loadAndPlaySurah();
+          return;
+        }
+
+        const { position: currentPos, duration: currentDur } = await TrackPlayer.getProgress();
+
+        if (
+          currentState === State.Ended ||
+          currentState === State.Stopped ||
+          (currentDur > 0 && currentPos >= currentDur - 0.5)
+        ) {
+          await TrackPlayer.seekTo(0);
+        }
+
         await TrackPlayer.play();
       }
     } catch (err) {
@@ -197,18 +355,6 @@ export const AudioPlayerScreen = () => {
     await TrackPlayer.seekTo(targetSeconds);
   };
 
-  const handleNextSurah = () => {
-    if (isChangingTrackRef.current || currentSurah.number >= 114) return;
-    isChangingTrackRef.current = true;
-    setCurrentSurah(getSurahByNumber(currentSurah.number + 1));
-  };
-
-  const handlePreviousSurah = () => {
-    if (isChangingTrackRef.current || currentSurah.number <= 1) return;
-    isChangingTrackRef.current = true;
-    setCurrentSurah(getSurahByNumber(currentSurah.number - 1));
-  };
-
   const toggleAutoPlayNext = () => {
     const nextValue = !isAutoPlayNext;
     setIsAutoPlayNext(nextValue);
@@ -220,6 +366,54 @@ export const AudioPlayerScreen = () => {
     setIsRepeatSurah(nextValue);
     if (nextValue) setIsAutoPlayNext(false);
   };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return Math.abs(gestureState.dx) > 15 && Math.abs(gestureState.dy) < 30;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        positionX.setValue(gestureState.dx);
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        const swipeThreshold = SCREEN_WIDTH * 0.25;
+
+        if (gestureState.dx < -swipeThreshold && currentSurah.number < 114) {
+          Animated.timing(positionX, {
+            toValue: -SCREEN_WIDTH,
+            duration: 160,
+            useNativeDriver: true,
+          }).start(() => {
+            handleNextRef.current();
+            positionX.setValue(0);
+          });
+        } else if (gestureState.dx > swipeThreshold && currentSurah.number > 1) {
+          Animated.timing(positionX, {
+            toValue: SCREEN_WIDTH,
+            duration: 160,
+            useNativeDriver: true,
+          }).start(() => {
+            handlePrevRef.current();
+            positionX.setValue(0);
+          });
+        } else {
+          Animated.spring(positionX, {
+            toValue: 0,
+            friction: 7,
+            tension: 50,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
+  const cardOpacity = positionX.interpolate({
+    inputRange: [-SCREEN_WIDTH * 0.8, 0, SCREEN_WIDTH * 0.8],
+    outputRange: [0.4, 1, 0.4],
+    extrapolate: 'clamp',
+  });
 
   return (
     <SafeAreaView
@@ -251,32 +445,77 @@ export const AudioPlayerScreen = () => {
       </View>
 
       {/* 2. Main Calligraphy Card */}
-      <View className="items-center justify-center my-2">
-        <View
-          style={{ width: cardSize, height: cardSize }}
-          className="bg-white rounded-[32px] items-center justify-center border border-emerald-100/80 shadow-lg shadow-emerald-900/10 relative overflow-hidden"
+      <View className="items-center justify-center my-3">
+        <Animated.View
+          {...panResponder.panHandlers}
+          style={{
+            width: cardSize,
+            height: cardSize,
+            transform: [{ translateX: positionX }],
+            opacity: cardOpacity,
+          }}
+          className="bg-emerald-900 rounded-[36px] items-center justify-between p-6 shadow-2xl shadow-emerald-950/40 relative overflow-hidden border border-emerald-700/40"
         >
-          <View
-            style={{ width: cardSize * 0.85, height: cardSize * 0.85 }}
-            className="absolute rounded-full border border-emerald-100/60"
-          />
-          <View
-            style={{ width: cardSize * 0.6, height: cardSize * 0.6 }}
-            className="absolute rounded-full border border-emerald-200/50"
-          />
+          <View className="absolute -top-16 -right-16 w-52 h-52 rounded-full bg-emerald-800/30 border border-emerald-600/20" />
+          <View className="absolute -bottom-20 -left-20 w-60 h-60 rounded-full bg-emerald-800/20 border border-emerald-600/10" />
 
-          <Text
-            style={{ fontFamily: 'surah_names' }}
-            className="text-[92px] text-emerald-800 text-center"
-          >
-            {surahFontCode}
-          </Text>
-        </View>
+          <View className="w-full flex-row items-center justify-between z-10">
+            <View className="bg-emerald-800/80 px-3 py-1 rounded-full border border-emerald-600/40 flex-row items-center">
+              <Text className="text-emerald-300 text-[11px] font-bold tracking-wider">
+                SURAH {currentSurah.number}
+              </Text>
+            </View>
+
+            <View className="bg-emerald-950/70 px-3 py-1 rounded-full border border-emerald-700/40 flex-row items-center">
+              <Icon name="mic-outline" size={12} color="#fcd34d" />
+              <Text className="text-amber-300/90 text-[10px] font-semibold tracking-wide ml-1.5" numberOfLines={1}>
+                {selectedReciter.name.split(' ')[0]}
+              </Text>
+            </View>
+          </View>
+
+          <View className="items-center justify-center relative w-full flex-1 my-2">
+            <View
+              style={{ width: cardSize * 0.65, height: cardSize * 0.65 }}
+              className="absolute rounded-full border-2 border-dashed border-amber-400/25"
+            />
+            <View
+              style={{ width: cardSize * 0.52, height: cardSize * 0.52 }}
+              className="absolute rounded-full bg-emerald-800/40 border border-emerald-600/30 shadow-inner"
+            />
+
+            <Text
+              style={{
+                fontFamily: 'surah_names',
+                fontSize: 82,
+                lineHeight: 90,
+                paddingHorizontal: 16,
+                overflow: 'visible',
+                includeFontPadding: false,
+                minWidth: cardSize * 0.85,
+                textAlign: 'center',
+                writingDirection: 'ltr',
+              }}
+              className="text-amber-300 text-center z-10"
+              numberOfLines={1}
+            >
+              {surahFontCode}
+            </Text>
+          </View>
+
+          <View className="w-full items-center z-10">
+            <Text className="text-emerald-100 text-base font-bold tracking-wide">
+              {currentSurah.nameTransliterated}
+            </Text>
+            <Text className="text-emerald-400/80 text-xs font-medium mt-0.5">
+              {currentSurah.nameTransliterated}
+            </Text>
+          </View>
+        </Animated.View>
       </View>
 
       {/* Controls Wrapper */}
       <View className="px-6 mb-2">
-        {/* Track Info */}
         <View className="my-2">
           <Text className="text-slate-900 text-2xl font-bold">
             {currentSurah.nameTransliterated}
@@ -314,31 +553,44 @@ export const AudioPlayerScreen = () => {
         </View>
 
         {/* Controls */}
-        <View className="flex-row items-center justify-between my-4 px-2">
-          {/* Autoplay Next Surah Toggle */}
+        <View className="flex-row items-center justify-between my-4 px-1">
           <TouchableOpacity
             onPress={toggleAutoPlayNext}
             activeOpacity={0.7}
-            className="items-center justify-center p-2"
+            className="items-center justify-center p-1 w-16"
           >
             <Icon
               name="infinite-outline"
-              size={24}
-              color={isAutoPlayNext ? '#047857' : '#a7f3d0'}
+              size={22}
+              color={isAutoPlayNext ? '#047857' : '#9ca3af'}
             />
+            <Text
+              className={`text-[10px] font-semibold mt-1 text-center ${
+                isAutoPlayNext ? 'text-emerald-700' : 'text-slate-400'
+              }`}
+            >
+              Auto Next
+            </Text>
           </TouchableOpacity>
 
-          {/* Previous Surah Button */}
           <TouchableOpacity
             onPress={handlePreviousSurah}
             disabled={currentSurah.number <= 1}
             activeOpacity={0.7}
+            className="items-center justify-center p-1 w-14"
           >
             <Icon
               name="play-skip-back"
-              size={30}
-              color={currentSurah.number <= 1 ? '#a7f3d0' : '#047857'}
+              size={26}
+              color={currentSurah.number <= 1 ? '#cbd5e1' : '#047857'}
             />
+            <Text
+              className={`text-[10px] font-medium mt-1 text-center ${
+                currentSurah.number <= 1 ? 'text-slate-300' : 'text-slate-600'
+              }`}
+            >
+              Prev
+            </Text>
           </TouchableOpacity>
 
           {/* Play / Pause / Loading Button */}
@@ -346,49 +598,64 @@ export const AudioPlayerScreen = () => {
             onPress={togglePlayPause}
             disabled={isBuffering}
             activeOpacity={0.8}
-            className="w-16 h-16 rounded-full bg-emerald-600 items-center justify-center shadow-lg shadow-emerald-700/30 border border-emerald-500"
+            className="w-16 h-16 rounded-full bg-emerald-600 items-center justify-center shadow-lg shadow-emerald-700/30 border border-emerald-500 mx-1"
           >
             {isBuffering ? (
               <ActivityIndicator color="#FFFFFF" size="small" />
             ) : (
               <Icon
                 name={isPlaying ? 'pause' : 'play'}
-                size={30}
+                size={28}
                 color="#FFFFFF"
                 style={{ marginLeft: isPlaying ? 0 : 3 }}
               />
             )}
           </TouchableOpacity>
 
-          {/* Next Surah Button */}
           <TouchableOpacity
             onPress={handleNextSurah}
             disabled={currentSurah.number >= 114}
             activeOpacity={0.7}
+            className="items-center justify-center p-1 w-14"
           >
             <Icon
               name="play-skip-forward"
-              size={30}
-              color={currentSurah.number >= 114 ? '#a7f3d0' : '#047857'}
+              size={26}
+              color={currentSurah.number >= 114 ? '#cbd5e1' : '#047857'}
             />
+            <Text
+              className={`text-[10px] font-medium mt-1 text-center ${
+                currentSurah.number >= 114 ? 'text-slate-300' : 'text-slate-600'
+              }`}
+            >
+              Next
+            </Text>
           </TouchableOpacity>
 
-          {/* Repeat Same Surah Toggle */}
           <TouchableOpacity
             onPress={toggleRepeatSurah}
             activeOpacity={0.7}
-            className="items-center justify-center p-2 relative"
+            className="items-center justify-center p-1 w-16"
           >
-            <Icon
-              name="repeat"
-              size={22}
-              color={isRepeatSurah ? '#047857' : '#a7f3d0'}
-            />
-            {isRepeatSurah && (
-              <View className="absolute -top-0.5 -right-0.5 bg-emerald-700 rounded-full w-3.5 h-3.5 items-center justify-center">
-                <Text className="text-[8px] text-white font-bold">1</Text>
-              </View>
-            )}
+            <View className="relative">
+              <Icon
+                name="repeat"
+                size={22}
+                color={isRepeatSurah ? '#047857' : '#9ca3af'}
+              />
+              {isRepeatSurah && (
+                <View className="absolute -top-1 -right-1.5 bg-emerald-700 rounded-full w-3.5 h-3.5 items-center justify-center border border-white">
+                  <Text className="text-[7px] text-white font-bold">1</Text>
+                </View>
+              )}
+            </View>
+            <Text
+              className={`text-[10px] font-semibold mt-1 text-center ${
+                isRepeatSurah ? 'text-emerald-700' : 'text-slate-400'
+              }`}
+            >
+              Repeat 1
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -430,14 +697,19 @@ export const AudioPlayerScreen = () => {
             </View>
 
             <FlatList
-              data={RECITERS}
+              data={RECITERS.filter((r) => Boolean(r.serverUrl))}
               keyExtractor={(item) => item.id}
               showsVerticalScrollIndicator={false}
               renderItem={({ item }) => {
                 const isSelected = item.id === selectedReciter.id;
                 return (
                   <TouchableOpacity
-                    onPress={() => {
+                    onPress={async () => {
+                      const connected = await isNetworkConnected();
+                      if (!connected) {
+                        showOfflineToast('No internet connection.');
+                        return;
+                      }
                       setSelectedReciter(item);
                       saveSelectedReciterId(item.id);
                       setIsReciterModalVisible(false);

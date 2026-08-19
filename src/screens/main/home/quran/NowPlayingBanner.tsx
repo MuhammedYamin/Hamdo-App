@@ -1,31 +1,91 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Animated } from 'react-native';
-import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import TrackPlayer, { useIsPlaying, useActiveTrack } from 'react-native-track-player';
+
+import { useAudioContext } from '../../../../context/AudioContext';
 
 interface NowPlayingBannerProps {
-  currentlyPlayingSurah: any;
-  selectedReciter: any;
-  isPlaying: boolean;
-  triggerHaptic: () => void;
-  togglePlayPause: () => void;
-  handleStopAudio: () => void;
   navigation: any;
+  triggerHaptic?: () => void;
 }
 
-export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = ({
-  currentlyPlayingSurah,
-  selectedReciter,
-  isPlaying,
-  triggerHaptic,
-  togglePlayPause,
-  handleStopAudio,
+// Visualizer animation bar component
+const AudioVisualizer: React.FC<{ isPlaying: boolean }> = ({ isPlaying }) => {
+  const bar1 = useRef(new Animated.Value(0.3)).current;
+  const bar2 = useRef(new Animated.Value(0.8)).current;
+  const bar3 = useRef(new Animated.Value(0.5)).current;
+
+  useEffect(() => {
+    let animation: Animated.CompositeAnimation | null = null;
+
+    if (isPlaying) {
+      const createLoop = (animVar: Animated.Value, min: number, max: number, duration: number) => {
+        return Animated.loop(
+          Animated.sequence([
+            Animated.timing(animVar, {
+              toValue: max,
+              duration,
+              useNativeDriver: true,
+            }),
+            Animated.timing(animVar, {
+              toValue: min,
+              duration,
+              useNativeDriver: true,
+            }),
+          ])
+        );
+      };
+
+      animation = Animated.parallel([
+        createLoop(bar1, 0.2, 1.0, 400),
+        createLoop(bar2, 0.3, 0.9, 320),
+        createLoop(bar3, 0.1, 0.8, 480),
+      ]);
+
+      animation.start();
+    } else {
+      Animated.parallel([
+        Animated.timing(bar1, { toValue: 0.3, duration: 200, useNativeDriver: true }),
+        Animated.timing(bar2, { toValue: 0.5, duration: 200, useNativeDriver: true }),
+        Animated.timing(bar3, { toValue: 0.3, duration: 200, useNativeDriver: true }),
+      ]).start();
+    }
+
+    return () => {
+      animation?.stop();
+    };
+  }, [isPlaying, bar1, bar2, bar3]);
+
+  return (
+    <View className="h-10 w-10 items-center justify-center rounded-2xl bg-emerald-800/10 border border-emerald-800/20 flex-row space-x-1 px-2">
+      <Animated.View
+        style={{ transform: [{ scaleY: bar1 }] }}
+        className="w-1 h-5 bg-emerald-700 rounded-full"
+      />
+      <Animated.View
+        style={{ transform: [{ scaleY: bar2 }] }}
+        className="w-1 h-5 bg-emerald-800 rounded-full"
+      />
+      <Animated.View
+        style={{ transform: [{ scaleY: bar3 }] }}
+        className="w-1 h-5 bg-emerald-700 rounded-full"
+      />
+    </View>
+  );
+};
+
+export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = React.memo(({
   navigation,
+  triggerHaptic,
 }) => {
-  // Animated value tracking position: -80 means shifted UP (off screen or hidden top)
+  const { currentlyPlayingSurah, selectedReciter, setCurrentlyPlayingSurah } = useAudioContext();
+  const { playing: isPlaying } = useIsPlaying();
+  const activeTrack = useActiveTrack();
+
   const translateY = useRef(new Animated.Value(-80)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
-  // Holds local reference to surah data during slide-up exit transition
   const [activeSurah, setActiveSurah] = useState(currentlyPlayingSurah);
   const [shouldRender, setShouldRender] = useState(Boolean(currentlyPlayingSurah));
 
@@ -34,7 +94,6 @@ export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = ({
       setActiveSurah(currentlyPlayingSurah);
       setShouldRender(true);
 
-      // 🟢 Slide DOWN from Top & Fade IN
       Animated.parallel([
         Animated.timing(translateY, {
           toValue: 0,
@@ -48,7 +107,6 @@ export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = ({
         }),
       ]).start();
     } else if (shouldRender) {
-      // 🔴 Slide UP to Top & Fade OUT before unmounting
       Animated.parallel([
         Animated.timing(translateY, {
           toValue: -80,
@@ -64,63 +122,98 @@ export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = ({
         setShouldRender(false);
       });
     }
-  }, [currentlyPlayingSurah]);
+  }, [currentlyPlayingSurah, shouldRender, opacity, translateY]);
+
+  const togglePlayPause = useCallback(async () => {
+    triggerHaptic?.();
+    if (isPlaying) {
+      await TrackPlayer.pause();
+    } else {
+      await TrackPlayer.play();
+    }
+  }, [isPlaying, triggerHaptic]);
+
+  const handleStopAudio = useCallback(async () => {
+    triggerHaptic?.();
+    await TrackPlayer.reset();
+    setCurrentlyPlayingSurah(null);
+  }, [setCurrentlyPlayingSurah, triggerHaptic]);
+
+  // Precise resolver for Reciter name based on your Reciter interface
+  const getReciterDisplayName = (): string => {
+    // 1. Direct match from AudioContext Reciter object
+    if (selectedReciter && typeof selectedReciter === 'object' && selectedReciter.name) {
+      return selectedReciter.name;
+    }
+
+    // 2. Active Track metadata fallback
+    if (activeTrack?.artist) {
+      return activeTrack.artist;
+    }
+
+    // 3. String fallback
+    if (typeof selectedReciter === 'string') {
+      return selectedReciter;
+    }
+
+    return 'Qari / Reciter';
+  };
 
   if (!shouldRender || !activeSurah) return null;
 
   return (
-    <Animated.View
-      style={{
-        transform: [{ translateY }],
-        opacity,
-      }}
-    >
+    <Animated.View style={{ transform: [{ translateY }], opacity }}>
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={() => {
-          triggerHaptic();
+          triggerHaptic?.();
           navigation.navigate('AudioPlayer', {
             surah: activeSurah,
             reciter: selectedReciter,
           });
         }}
-        className="mx-4 my-2 flex-row items-center justify-between rounded-2xl bg-emerald-700 px-4 py-3 shadow-md shadow-emerald-700/25 elevation-5"
+        className="mx-4 my-2 flex-row items-center justify-between rounded-3xl bg-slate-100 border border-slate-300/80 p-3 shadow-lg shadow-slate-900/10 relative overflow-hidden"
       >
-        <View className="mr-3 flex-1 flex-row items-center">
-          <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-white/20">
-            <MaterialCommunityIcons name="music-note" size={22} color="#FFFFFF" />
-          </View>
+        {/* Subtle Slate / Emerald Background Highlights */}
+        <View className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-slate-200/60" />
+        <View className="absolute -left-8 -bottom-8 h-24 w-24 rounded-full bg-emerald-100/40" />
 
-          <View className="flex-1">
-            <Text className="text-[10px] font-bold tracking-wider text-white/75 uppercase">
+        <View className="mr-2 flex-1 flex-row items-center">
+          <AudioVisualizer isPlaying={Boolean(isPlaying)} />
+
+          <View className="ml-3 flex-1">
+            <Text className="text-[10px] font-bold tracking-widest text-emerald-800 uppercase">
               NOW PLAYING
             </Text>
 
-            <Text numberOfLines={1} className="mt-0.5 text-base font-bold text-white">
+            <Text numberOfLines={1} className="mt-0.5 text-sm font-bold text-slate-900 tracking-wide">
               {activeSurah.nameTransliterated ||
                 activeSurah.nameArabic ||
+                activeSurah.englishName ||
                 `Surah ${activeSurah.number}`}
             </Text>
 
-            <Text numberOfLines={1} className="mt-0.5 text-xs text-white/85">
-              {selectedReciter?.name || 'Reciter'} • Surah {activeSurah.number}
+            {/* Reciter Name Display */}
+            <Text numberOfLines={1} className="text-xs font-medium text-slate-500 mt-0.5">
+              {getReciterDisplayName()}
             </Text>
           </View>
         </View>
 
-        <View className="flex-row items-center gap-2">
+        {/* Action Controls */}
+        <View className="flex-row items-center space-x-3.5 pl-2">
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={(e) => {
               e.stopPropagation();
               togglePlayPause();
             }}
-            className="h-10 w-10 items-center justify-center rounded-full bg-white"
+            className="h-10 w-10 mr-1 items-center justify-center rounded-2xl bg-emerald-700 shadow-md shadow-emerald-700/30 border border-emerald-600"
           >
             <MaterialCommunityIcons
               name={isPlaying ? 'pause' : 'play'}
               size={22}
-              color="#047857"
+              color="#FFFFFF"
               style={{ marginLeft: isPlaying ? 0 : 2 }}
             />
           </TouchableOpacity>
@@ -131,12 +224,12 @@ export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = ({
               e.stopPropagation();
               handleStopAudio();
             }}
-            className="h-10 w-10 items-center justify-center rounded-full bg-white/20 ml-1"
+            className="h-10 w-10 items-center justify-center rounded-2xl bg-slate-200/90 border border-slate-300"
           >
-            <MaterialCommunityIcons name="close" size={20} color="#FFFFFF" />
+            <MaterialCommunityIcons name="close" size={18} color="#475569" />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
     </Animated.View>
   );
-};
+});

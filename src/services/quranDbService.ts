@@ -1,6 +1,3 @@
-// Quran Database Service
-// This module provides functions to manage the Quran database, including connecting to it, initializing it, and ensuring its integrity.
-
 import { Platform } from 'react-native';
 import * as FS from '@dr.pogodin/react-native-fs';
 import { unzip } from 'react-native-zip-archive';
@@ -15,65 +12,101 @@ import {
 
 const storage = new MMKV();
 
-
 export const quranDbService = {
   privateDbInstance: null as DB | null,
   initPromise: null as Promise<DB> | null,
 
   async initializeDatabase(): Promise<DB> {
-    if (this.privateDbInstance) return this.privateDbInstance;
-    if (this.initPromise) return this.initPromise;
+    const startTime = Date.now();
+    console.log('--------------------------------------------------');
+    console.log('[QURAN_DB] 🚀 initializeDatabase() triggered');
+
+    if (this.privateDbInstance) {
+      console.log('[QURAN_DB] ⚡ Returned existing active DB instance in memory (0ms)');
+      return this.privateDbInstance;
+    }
+
+    if (this.initPromise) {
+      console.log('[QURAN_DB] ⏳ Initialization already in progress, awaiting promise...');
+      return this.initPromise;
+    }
 
     this.initPromise = (async () => {
       try {
+        // Step 1: Resolve native DB path
+        console.log('[QURAN_DB] 🔍 Step 1: Resolving OS native database path...');
+        const exactTargetDbPath = await this.resolveNativeDbPath();
+        console.log(`[QURAN_DB] 📍 Resolved Path: "${exactTargetDbPath}"`);
+
+        // Step 2: Check disk & storage state
+        const targetDbExists = await FS.exists(exactTargetDbPath);
+        let dbFileSize = 0;
+        if (targetDbExists) {
+          const stat = await FS.stat(exactTargetDbPath);
+          dbFileSize = stat.size;
+        }
+
+        const isInstalled = storage.contains(INSTALLED_DB_HASH_KEY);
+        const storedHash = storage.getString(INSTALLED_DB_HASH_KEY);
+
+        console.log('[QURAN_DB] 📊 Step 2: Checking storage state:');
+        console.log(`   - File Exists on Disk: ${targetDbExists} (${dbFileSize} bytes)`);
+        console.log(`   - MMKV Installed Key Present: ${isInstalled}`);
+        console.log(`   - Stored Hash Value: "${storedHash ?? 'NONE'}"`);
+
+        // ⚡ FAST PATH: File exists on disk AND has been registered in MMKV
+        if (targetDbExists && isInstalled && dbFileSize > 0) {
+          console.log(`[QURAN_DB] ⚡ FAST PATH TRIGGERED: Database is ready on disk. Opening connection directly...`);
+          const db = this.connectToDatabase();
+          console.log(`[QURAN_DB] ✅ FAST PATH SUCCESS! Total time: ${Date.now() - startTime}ms`);
+          console.log('--------------------------------------------------');
+          return db;
+        }
+
+        // 🐢 SLOW PATH: First launch, fresh install, or missing/corrupted file
+        console.log('[QURAN_DB] 🐢 SLOW PATH TRIGGERED: Database missing or unregistered. Starting extraction...');
         const tempArchivePath = `${FS.CachesDirectoryPath}/${ARCHIVE_NAME}`;
 
-        // 1. Stage the asset into cache
+        // Step 3: Copy asset to cache
+        console.log(`[QURAN_DB] 📦 Step 3: Copying bundled "${ARCHIVE_NAME}" to temporary cache...`);
+        const copyStartTime = Date.now();
         if (Platform.OS === 'android') {
           await FS.copyFileAssets(ARCHIVE_NAME, tempArchivePath);
         } else {
           await FS.copyFile(`${FS.MainBundlePath}/${ARCHIVE_NAME}`, tempArchivePath);
         }
+        console.log(`[QURAN_DB] ⏱️ Asset staged to cache in ${Date.now() - copyStartTime}ms`);
 
-        // 2. Open an initial connection to let op-sqlite safely resolve/create its true path
-        const dbInstance = this.connectToDatabase();
-
-        //  GET THE REAL PATH NATIVELY FROM OP-SQLITE
-        // op-sqlite databases live at: /data/user/0/com.hamdoapp/files/op-sqlite/quran.db or similar depending on configuration
-        const dbMetadata = dbInstance.getDbPath ? dbInstance.getDbPath() : null;
-        const trueNativePath = dbMetadata || TARGET_DB_PATH;
-
-        // 3. Compute hash of the bundled asset
+        // Step 4: Compute Hash
+        console.log('[QURAN_DB] 🔐 Step 4: Computing SHA-256 hash of bundled asset...');
+        const hashStartTime = Date.now();
         const bundledAssetHash = await FS.hash(tempArchivePath, 'sha256');
-        const lastInstalledHash = storage.getString(INSTALLED_DB_HASH_KEY);
-        const targetDbExists = await FS.exists(trueNativePath);
+        console.log(`[QURAN_DB] 🔑 Asset Hash: "${bundledAssetHash}" (computed in ${Date.now() - hashStartTime}ms)`);
 
-        if (targetDbExists && lastInstalledHash === bundledAssetHash) {
-          await this.safeUnlink(tempArchivePath);
+        // Step 5: Extract DB
+        console.log('[QURAN_DB] 📂 Step 5: Extracting database archive...');
+        await this.extractFreshDatabase(tempArchivePath, exactTargetDbPath);
 
-          const isHealthy = await this.verifyDatabaseStructure();
-          if (isHealthy) {
-            return this.privateDbInstance!;
-          }
-          console.warn('[QURAN_DB] Hash matched, but structure failed. Re-extracting...');
+        // Step 6: Verify Structure
+        console.log('[QURAN_DB] 🧪 Step 6: Verifying structural integrity...');
+        const isHealthy = await this.verifyDatabaseStructure();
+        if (!isHealthy) {
+          throw new Error('Quran DB structural verification failed after extraction.');
         }
 
-        // 4. Extract DB directly into the discovered true path
-        await this.extractFreshDatabase(tempArchivePath, trueNativePath);
-
-        // 5. Verify structure
-        const isPostExtractHealthy = await this.verifyDatabaseStructure();
-        if (!isPostExtractHealthy) {
-          throw new Error('Database structural verification failed post-extraction.');
-        }
-
-        // 6. Save hash
+        // Step 7: Persist State
+        console.log('[QURAN_DB] 💾 Step 7: Persisting hash key to MMKV storage...');
         storage.set(INSTALLED_DB_HASH_KEY, bundledAssetHash);
+        console.log(`[QURAN_DB] 🔑 Saved key "${INSTALLED_DB_HASH_KEY}" = "${bundledAssetHash}"`);
 
+        console.log(`[QURAN_DB] 🎉 SLOW PATH COMPLETE! Total time: ${Date.now() - startTime}ms`);
+        console.log('--------------------------------------------------');
         return this.privateDbInstance!;
+
       } catch (error) {
         this.initPromise = null;
-        console.error('[QURAN_DB_INIT_ERROR]', error);
+        console.error('[QURAN_DB_INIT_ERROR] ❌ Initialization failed:', error);
+        console.log('--------------------------------------------------');
         throw error;
       }
     })();
@@ -81,51 +114,61 @@ export const quranDbService = {
     return this.initPromise;
   },
 
+  async resolveNativeDbPath(): Promise<string> {
+    if (this.privateDbInstance) {
+      return this.privateDbInstance.getDbPath ? this.privateDbInstance.getDbPath() : TARGET_DB_PATH;
+    }
+
+    // Open temporary instance to let op-sqlite resolve the platform-specific path
+    const tempDb = open({ name: DB_NAME, location: 'default' });
+    const resolvedPath = tempDb.getDbPath ? tempDb.getDbPath() : TARGET_DB_PATH;
+    tempDb.close();
+
+    return resolvedPath;
+  },
+
   async extractFreshDatabase(tempArchivePath: string, exactTargetDbPath: string): Promise<void> {
+    const extractStartTime = Date.now();
     const tempExtractDir = `${FS.CachesDirectoryPath}/quran_temp_extracted`;
+
     try {
+      console.log(`[QURAN_DB_EXTRACT] 🧹 Cleaning target path and sidecars...`);
+      this.closeDatabase();
+      await this.safeUnlink(exactTargetDbPath);
+      await this.safeUnlink(`${exactTargetDbPath}-wal`);
+      await this.safeUnlink(`${exactTargetDbPath}-shm`);
+
       if (await FS.exists(tempExtractDir)) await FS.unlink(tempExtractDir);
       await FS.mkdir(tempExtractDir);
 
-      // Close open active database handles before replacing the file
-      if (this.privateDbInstance) {
-        try {
-          this.privateDbInstance.close();
-        } catch (e) { }
-        this.privateDbInstance = null;
-      }
-
-      // Clean out the old destination file at the exact path
-      if (await FS.exists(exactTargetDbPath)) {
-        await FS.unlink(exactTargetDbPath);
-      }
-
-      // Extract into temporary cache folder
+      console.log(`[QURAN_DB_EXTRACT] 🗜️ Unzipping archive...`);
       await unzip(tempArchivePath, tempExtractDir);
 
-      // Scan and locate the unzipped database file
       const files = await FS.readDir(tempExtractDir);
-      const dbFile = files.find(f => f.name.toLowerCase() === 'quran.db');
+      const dbFile = files.find(f => f.name.toLowerCase() === DB_NAME);
 
       if (!dbFile) {
-        throw new Error('Unzipped bundle archive does not contain a valid quran.db file.');
+        throw new Error(`Unzipped bundle archive does not contain a valid ${DB_NAME} file.`);
       }
 
-      // Ensure target directory exists right before moving
+      console.log(`[QURAN_DB_EXTRACT] 📄 Extracted file found: "${dbFile.name}" (${dbFile.size} bytes)`);
+
       const targetDir = exactTargetDbPath.substring(0, exactTargetDbPath.lastIndexOf('/'));
       if (!(await FS.exists(targetDir))) {
-        await FS.mkdir(targetDir);
+        await FS.mkdir(targetDir, { intermediates: true } as any);
       }
 
-      // Move the file directly to the exact native path op-sqlite pointed to
+      console.log(`[QURAN_DB_EXTRACT] 🚚 Moving database file to final destination...`);
       await FS.moveFile(dbFile.path, exactTargetDbPath);
+      console.log(`[QURAN_DB_EXTRACT] ✅ Extraction completed in ${Date.now() - extractStartTime}ms`);
 
     } catch (err) {
-      console.error('[QURAN_DB_EXTRACTION_FAILED]', err);
+      console.error('[QURAN_DB_EXTRACTION_FAILED] ❌ Extraction error:', err);
       throw err;
     } finally {
+      console.log(`[QURAN_DB_EXTRACT] 🧹 Cleaning up temporary cache zip and folders...`);
       if (await FS.exists(tempExtractDir)) {
-        await FS.unlink(tempExtractDir).catch(() => { });
+        await FS.unlink(tempExtractDir).catch(() => {});
       }
       await this.safeUnlink(tempArchivePath);
     }
@@ -133,53 +176,53 @@ export const quranDbService = {
 
   async verifyDatabaseStructure(): Promise<boolean> {
     try {
-      const db = this.connectToDatabase(true);
+      console.log(`[QURAN_DB_VERIFY] 🔎 Running health check on database...`);
+      const db = this.connectToDatabase();
 
-      // Look for your newly optimized 'quran' table name
-      const tables = await db.execute(`
+      const tablesResult = await db.execute(`
         SELECT name FROM sqlite_master WHERE type='table' AND name='quran';
       `);
 
-      if (!tables.rows || tables.rows.length === 0) {
-        console.error('[QURAN_DB] "quran" table does not exist in master catalog.');
+      if (!tablesResult.rows || tablesResult.rows.length === 0) {
+        const allTables = await db.execute(`SELECT name FROM sqlite_master WHERE type='table';`);
+        const tableNames = allTables.rows ? Array.from(allTables.rows).map((r: any) => r.name) : [];
+        console.error('[QURAN_DB_VERIFY] ❌ "quran" table missing. Found tables:', tableNames);
         return false;
       }
 
-      // Check the total count of absolute verses to confirm integrity
       const result = await db.execute(`
         SELECT COUNT(*) AS total_count FROM quran;
       `);
 
       if (!result.rows || result.rows.length === 0) {
+        console.error('[QURAN_DB_VERIFY] ❌ Ayah count query returned empty rows.');
         return false;
       }
 
-      // Safely access row properties via op-sqlite item catalog map helper
-      const rawRow = result.rows[0];
+      const rawRow = result.rows[0] as any;
       const count = Number(rawRow?.total_count ?? rawRow?.count ?? 0);
+      console.log(`[QURAN_DB_VERIFY] 🔢 Ayah row count in table 'quran': ${count}`);
 
-      // Complete Quran has exactly 6236 ayahs
-      return count === 6236;
+      const isValid = count === 6236;
+      if (isValid) {
+        console.log(`[QURAN_DB_VERIFY] ✅ Structure check PASSED! (6,236 Ayahs verified)`);
+      } else {
+        console.error(`[QURAN_DB_VERIFY] ❌ Row count mismatch! Expected 6,236 but got ${count}`);
+      }
+
+      return isValid;
     } catch (error) {
-      console.error('[QURAN_DB_VERIFY_ERROR]', error);
+      console.error('[QURAN_DB_VERIFY_ERROR] ❌ Error during structure verification:', error);
       return false;
     }
   },
 
-  connectToDatabase(forceNewConnection = false): DB {
-    if (this.privateDbInstance && !forceNewConnection) {
+  connectToDatabase(): DB {
+    if (this.privateDbInstance) {
       return this.privateDbInstance;
     }
 
-    if (this.privateDbInstance && forceNewConnection) {
-      try {
-        this.privateDbInstance.close();
-      } catch (e) {
-        console.log('[QURAN_DB] Quietly closing old link:', e);
-      }
-      this.privateDbInstance = null;
-    }
-
+    console.log(`[QURAN_DB_CONNECT] 🔌 Opening SQLite database connection ("${DB_NAME}")...`);
     this.privateDbInstance = open({
       name: DB_NAME,
       location: 'default',
@@ -188,12 +231,24 @@ export const quranDbService = {
     return this.privateDbInstance;
   },
 
+  closeDatabase(): void {
+    if (this.privateDbInstance) {
+      try {
+        console.log(`[QURAN_DB_CLOSE] 🔒 Closing SQLite database handle...`);
+        this.privateDbInstance.close();
+      } catch (e) {
+        console.warn('[QURAN_DB_CLOSE_WARN] Warning closing DB:', e);
+      }
+      this.privateDbInstance = null;
+    }
+  },
+
   async safeUnlink(path: string): Promise<void> {
     if (await FS.exists(path)) {
       try {
         await FS.unlink(path);
       } catch (e) {
-        console.warn('[QURAN_DB_UNLINK_WARN]', e);
+        console.warn('[QURAN_DB_UNLINK_WARN] Unlink warning:', e);
       }
     }
   },

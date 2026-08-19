@@ -232,7 +232,11 @@ const HomeScreen: React.FC = () => {
                   title="Quran"
                   img={require("../../../../assets/images/icons/quran.webp")}
                   size="large"
-                  onPress={() => navigation.navigate('Quran')}
+
+                  onPress={() => {
+                   console.log(`[NAV] Quran button pressed at ${Date.now()}`);
+                    navigation.navigate('Quran')
+                  }}
                 />
               </View>
 

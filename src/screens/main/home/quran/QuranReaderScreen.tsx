@@ -9,6 +9,7 @@ import {
   Dimensions,
   Pressable,
   StatusBar,
+  useColorScheme
 } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -254,19 +255,6 @@ const MushafPage = React.memo(({
   const insets = useSafeAreaInsets();
 
 
-  // 1. Your state in QuranReaderScreen.tsx
-  const [selectedAyahAudio, setSelectedAyahAudio] = useState<{
-    surahNum: number;
-    ayahNum: number;
-    surahNameAr?: string;
-    ayahText?: string;
-  } | null>(null);
-
-  const [isAudioModalVisible, setAudioModalVisible] = useState(false);
-
-  // 1. Long Press Handler (Finds Ayah text locally in verses without any API call)
-  // 2. Handler for Next/Previous Ayah buttons inside the modal
-
 
   const surahGroups = useMemo(() => {
     if (!verses || verses.length === 0) return [];
@@ -347,115 +335,116 @@ const MushafPage = React.memo(({
     `).join('');
 
     return `
-      <!DOCTYPE html>
-      <html dir="rtl" lang="ar">
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-        <style>
-          ${fontCss}
+    <!DOCTYPE html>
+    <html dir="rtl" lang="ar">
+    <head>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+      <style>
+        ${fontCss}
 
-          * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            -webkit-touch-callout: none;
-          }
+        * {
+          box-sizing: border-box;
+          user-select: none;
+          -webkit-user-select: none;
+          -webkit-touch-callout: none;
+        }
 
-          body {
-            margin: 0;
-            padding: ${paddingTop}px 14px ${paddingBottom}px 14px;
-            background-color: ${bgColor};
-            font-family: 'UthmanicFont', sans-serif;
-            direction: rtl;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            min-height: 100vh;
-            transition: background-color 0.2s ease;
-          }
+        body {
+          margin: 0;
+          padding: ${paddingTop}px 14px ${paddingBottom}px 14px;
+          background-color: ${bgColor};
+          font-family: 'UthmanicFont', sans-serif;
+          direction: rtl;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          min-height: 100vh;
+          /* GPU acceleration & offscreen render optimization */
+          content-visibility: auto;
+          -webkit-font-smoothing: antialiased;
+        }
 
-          .surah-container {
-            margin-bottom: -35px;
-            width: 100%;
-          }
+        .surah-container {
+          margin-bottom: -35px;
+          width: 100%;
+        }
 
-          .surah-header-frame {
-            text-align: center;
-            margin: 0px auto -40px auto;
-            width: 100%;
-            max-width: 360px;
-            height: 160px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            position: relative;
-            background-image: url('file:///android_asset/images/surah_frame.png'), url('images/surah_frame.png'), url('surah_frame.png');
-            background-size: 100% 100%;
-            background-repeat: no-repeat;
-            background-position: center;
-            filter: ${isDark ? 'invert(1) hue-rotate(180deg)' : 'none'};
-          }
+        .surah-header-frame {
+          text-align: center;
+          margin: 0px auto -40px auto;
+          width: 100%;
+          max-width: 360px;
+          height: 160px;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          position: relative;
+          background-image: url('file:///android_asset/images/surah_frame.png'), url('images/surah_frame.png'), url('surah_frame.png');
+          background-size: 100% 100%;
+          background-repeat: no-repeat;
+          background-position: center;
+          filter: ${isDark ? 'invert(1) hue-rotate(180deg)' : 'none'};
+          will-change: transform;
+        }
 
-          .surah-title-icon {
-            font-family: 'surah_names' !important;
-            font-size: 38px;
-            color: ${headerIconColor};
-            line-height: 1;
-            display: inline-block;
-            font-feature-settings: "liga" 1, "dlig" 1;
-            -webkit-font-feature-settings: "liga" 1, "dlig" 1;
-            text-rendering: optimizeLegibility;
-            filter: ${isDark ? 'invert(1) hue-rotate(180deg)' : 'none'};
-          }
+        .surah-title-icon {
+          font-family: 'surah_names' !important;
+          font-size: 38px;
+          color: ${headerIconColor};
+          line-height: 1;
+          display: inline-block;
+          font-feature-settings: "liga" 1, "dlig" 1;
+          -webkit-font-feature-settings: "liga" 1, "dlig" 1;
+          text-rendering: optimizeLegibility;
+          filter: ${isDark ? 'invert(1) hue-rotate(180deg)' : 'none'};
+        }
 
-          .bismillah {
-            font-family: 'surah_names', sans-serif;
-            text-align: center;
-            font-size: 36px;
-            color: ${headerIconColor};
-            margin-top: 3px;
-            margin-bottom: 12px;
-            line-height: 1.2;
-            display: block;
-          }
+        .bismillah {
+          font-family: 'surah_names', sans-serif;
+          text-align: center;
+          font-size: 36px;
+          color: ${headerIconColor};
+          margin-top: 3px;
+          margin-bottom: 12px;
+          line-height: 1.2;
+          display: block;
+        }
 
-          .mushaf-text {
-            font-family: 'UthmanicFont', sans-serif;
-            font-size: ${fontSize}px;
-            line-height: 2.1;
-            color: ${textColor};
-            text-align: justify;
-            text-align-last: right;
-            -webkit-text-align-last: right;
-            word-spacing: -0.5px;
-          }
+        .mushaf-text {
+          font-family: 'UthmanicFont', sans-serif;
+          font-size: ${fontSize}px;
+          line-height: 2.1;
+          color: ${textColor};
+          text-align: justify;
+          text-align-last: right;
+          -webkit-text-align-last: right;
+          word-spacing: -0.5px;
+        }
 
-          .ayah-badge {
-            font-family: 'UthmanicFont', sans-serif;
-            color: ${ayahBadgeColor};
-            font-size: ${badgeFontSize}px;
-            white-space: nowrap;
-            pointer-events: none;
-          }
+        .ayah-badge {
+          font-family: 'UthmanicFont', sans-serif;
+          color: ${ayahBadgeColor};
+          font-size: ${badgeFontSize}px;
+          white-space: nowrap;
+          pointer-events: none;
+        }
 
-          .ayah-container {
-            display: inline;
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-          }
+        .ayah-container {
+          display: inline;
+          touch-action: manipulation;
+          -webkit-tap-highlight-color: transparent;
+        }
 
-          /* Active press feedback */
-          .ayah-container:active {
+        .ayah-container:active {
           background-color: ${isDark ? 'rgba(245, 158, 11, 0.2)' : 'rgba(217, 119, 6, 0.15)'};
-            border-radius: 4px;
-            opacity: 0.75;
-          }
-        </style>
-      </head>
-      <body>
-        ${bodyMarkup}
-      </body>
-      </html>
+          border-radius: 4px;
+        }
+      </style>
+    </head>
+    <body>
+      ${bodyMarkup}
+    </body>
+    </html>
     `;
   }, [surahGroups,
       verses,
@@ -673,63 +662,103 @@ export const EnhancedQuranFooter = ({
 
 
 // Main QuranReaderScreen component
+// STABLE CONSTANTS (Prevents unnecessary re-renders)
+const EMPTY_VERSES: ReaderAyah[] = [];
+
+
+// In-Memory Page Cache
+
 export default function QuranReaderScreen({ route, navigation }: ReaderRouteParams) {
+  const systemColorScheme = useColorScheme();
   const insets = useSafeAreaInsets();
   const uiOpacity = useRef(new Animated.Value(1)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const pagerRef = useRef<PagerView>(null);
+
+  // Swipe locks
+  const isSwipingRef = useRef(false);
+  const pendingPageRef = useRef<number | null>(null);
+
+  // States
   const [isUiVisible, setIsUiVisible] = useState(true);
   const [loadedPages, setLoadedPages] = useState<{ [pageNumber: number]: ReaderAyah[] }>({});
   const [currentPageNum, setCurrentPageNum] = useState<number>(1);
   const [loading, setLoading] = useState(true);
   const [surahName, setSurahName] = useState<string>('');
-  const pagerRef = useRef<PagerView>(null);
-  const mode = route.params?.mode;
-  const targetId = route.params?.targetId;
   const [_currentSurahNumber, setCurrentSurahNumber] = useState<number | null>(null);
   const [isSaved, setIsSaved] = useState(false);
-  const scaleAnim = useRef(new Animated.Value(1)).current;
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   const [theme, setTheme] = useState('system');
   const [isHapticEnabled] = useState(true);
-  const activeTheme = theme === 'default' ? useColorScheme() || 'light' : theme;
+  const [sliderValue, setSliderValue] = useState<number>(1);
+  const [previousPage, setPreviousPage] = useState<number | null>(null);
+  const [fontSize, setFontSize] = useState<number>(() => getReaderFontSize());
+  const [audioModalVisible, setAudioModalVisible] = useState(false);
+  const [selectedAyahAudio, setSelectedAyahAudio] = useState<{
+    surahNum: number;
+    ayahNum: number;
+    surahNameAr?: string;
+    ayahText?: string;
+  } | null>(null);
+
+  // Route Params
+  const mode = route.params?.mode;
+  const targetId = route.params?.targetId;
+
+  // Theme computations
+  const activeTheme = theme === 'system' ? (systemColorScheme || 'light') : theme;
   const isDark = activeTheme === 'dark';
   const containerBg = isDark ? 'bg-slate-900' : 'bg-white';
   const borderBg = isDark ? 'border-slate-800' : 'border-slate-100';
   const textColor = isDark ? 'text-slate-100' : 'text-slate-900';
   const iconColor = isDark ? '#94A3B8' : '#64748B';
-  const [sliderValue, setSliderValue] = useState<number>(1);
-  const [previousPage, setPreviousPage] = useState<number | null>(null);
-  const [fontSize, setFontSize] = useState<number>(() => getReaderFontSize());
-  const [audioModalVisible, setAudioModalVisible] = useState(false);
-    const [selectedAyahAudio, setSelectedAyahAudio] = useState<{
-      surahNum: number;
-      ayahNum: number;
-      surahNameAr?: string;
-        ayahText?: string;
-    } | null>(null);
-
-
 
   useEffect(() => {
     setSliderValue(currentPageNum);
   }, [currentPageNum]);
 
-  const handleAyahChange = useCallback((newSurah: number, newAyah: number) => {
-    // Search through all currently loaded page slots
-    const allVerses = Object.values(loadedPages).flat();
-    const matchedVerse = allVerses.find(
-      (v: any) =>
-        Number(v.surah_number || v.surah_id || 1) === Number(newSurah) &&
-        Number(v.number_in_surah) === Number(newAyah)
-    );
+  // Audio Handler
+  const handleAyahChange = useCallback(
+    (newSurah: number, newAyah: number) => {
+      const allVerses = Object.values(loadedPages).flat();
+      const matchedVerse = allVerses.find(
+        (v: any) =>
+          Number(v.surah_number || v.surah_id || 1) === Number(newSurah) &&
+          Number(v.number_in_surah) === Number(newAyah)
+      );
 
-    setSelectedAyahAudio({
-      surahNum: newSurah,
-      ayahNum: newAyah,
-      surahNameAr: (matchedVerse as any)?.surah_name_ar || `سورة ${newSurah}`,
-      ayahText: (matchedVerse as any)?.text || '',
-    });
-  }, [loadedPages]);
+      setSelectedAyahAudio({
+        surahNum: newSurah,
+        ayahNum: newAyah,
+        surahNameAr: (matchedVerse as any)?.surah_name_ar || `سورة ${newSurah}`,
+        ayahText: (matchedVerse as any)?.text || '',
+      });
+    },
+    [loadedPages]
+  );
 
+  // Ayah Long Press Callback
+  const handleAyahLongPress = useCallback(
+    (pNum: number, { surahNumber, ayahNumber }: { surahNumber: number; ayahNumber: number }) => {
+      const pageVerses = loadedPages[pNum] || EMPTY_VERSES;
+      const matchedVerse = pageVerses.find(
+        (v: any) =>
+          Number(v.surah_number || v.surah_id || 1) === Number(surahNumber) &&
+          Number(v.number_in_surah) === Number(ayahNumber)
+      );
+
+      setSelectedAyahAudio({
+        surahNum: Number(surahNumber),
+        ayahNum: Number(ayahNumber),
+        surahNameAr: matchedVerse?.surah_name_ar || `سورة ${surahNumber}`,
+        ayahText: matchedVerse?.text || '',
+      });
+      setAudioModalVisible(true);
+    },
+    [loadedPages]
+  );
+
+  // Data Fetching Operations
   const fetchSinglePageData = useCallback(async (pNum: number): Promise<ReaderAyah[]> => {
     if (pageMemoryCache.has(pNum)) {
       return pageMemoryCache.get(pNum)!;
@@ -745,47 +774,51 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     return [];
   }, []);
 
+  const loadWindow = useCallback(
+    async (centerPage: number) => {
+      const pagesToLoad = [centerPage - 1, centerPage, centerPage + 1].filter(
+        (p) => p >= 1 && p <= TOTAL_MUSHAF_PAGES
+      );
 
-  const loadWindow = useCallback(async (centerPage: number) => {
-    const pagesToLoad = [centerPage - 1, centerPage, centerPage + 1].filter(
-      p => p >= 1 && p <= TOTAL_MUSHAF_PAGES
-    );
+      const fetched: { [pNum: number]: ReaderAyah[] } = {};
+      await Promise.all(
+        pagesToLoad.map(async (p) => {
+          fetched[p] = await fetchSinglePageData(p);
+        })
+      );
 
-    const fetched: { [pNum: number]: ReaderAyah[] } = {};
-    await Promise.all(
-      pagesToLoad.map(async p => {
-        fetched[p] = await fetchSinglePageData(p);
-      })
-    );
+      setLoadedPages((prev) => ({ ...prev, ...fetched }));
+    },
+    [fetchSinglePageData]
+  );
 
-    setLoadedPages(prev => ({ ...prev, ...fetched }));
-  }, [fetchSinglePageData]);
+  // Jump page handler
+  const handlePageJump = useCallback(
+    async (targetPage: number) => {
+      const roundedPage = Math.round(targetPage);
+      if (roundedPage === currentPageNum) return;
 
-  // Jump to target page smoothly when slider is released
-  const handlePageJump = useCallback(async (targetPage: number) => {
-    const roundedPage = Math.round(targetPage);
-    if (roundedPage === currentPageNum) return;
+      setCurrentPageNum((prevCurrent) => {
+        if (Math.abs(roundedPage - prevCurrent) > 2) {
+          setPreviousPage(prevCurrent);
+        } else {
+          setPreviousPage(null);
+        }
+        return roundedPage;
+      });
 
-    // Read latest currentPageNum using functional update state logic
-    setCurrentPageNum((prevCurrent) => {
-      if (Math.abs(roundedPage - prevCurrent) > 2) {
-        setPreviousPage(prevCurrent);
-      } else {
-        setPreviousPage(null);
+      setLoading(true);
+      await loadWindow(roundedPage);
+
+      if (pagerRef.current) {
+        pagerRef.current.setPageWithoutAnimation(1);
       }
-      return roundedPage;
-    });
+      setLoading(false);
+    },
+    [currentPageNum, loadWindow]
+  );
 
-    setLoading(true);
-    await loadWindow(roundedPage);
-
-    if (pagerRef.current) {
-      pagerRef.current.setPageWithoutAnimation(1);
-    }
-    setLoading(false);
-  }, [currentPageNum, loadWindow]);
-
-  // Revert back handler
+  // Revert page handler
   const handleRevertPage = useCallback(async () => {
     if (previousPage === null) return;
     const pageToReturnTo = previousPage;
@@ -802,14 +835,14 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
   // Haptic feedback trigger
   const triggerHaptic = useCallback(() => {
     if (isHapticEnabled) {
-      ReactNativeHapticFeedback.trigger("impactLight", {
+      ReactNativeHapticFeedback.trigger('impactLight', {
         enableVibrateFallback: true,
         ignoreAndroidSystemSettings: false,
       });
     }
   }, [isHapticEnabled]);
 
-  // Toggle UI elements visibility
+  // Toggle UI visibility
   const toggleUi = useCallback(() => {
     setIsUiVisible((prev) => {
       const nextState = !prev;
@@ -825,23 +858,26 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     });
   }, [uiOpacity]);
 
-  // Handle bookmark press with animation
+  // Handle bookmark trigger
   const handleBookmarkPress = useCallback(() => {
     if (!_currentSurahNumber) return;
-    triggerHaptic?.();
+    triggerHaptic();
     Animated.sequence([
       Animated.timing(scaleAnim, { toValue: 1.3, duration: 100, useNativeDriver: true }),
       Animated.timing(scaleAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
     ]).start();
+
     const currentVerses = loadedPages[currentPageNum];
     const firstAyah = currentVerses && currentVerses.length > 0 ? (currentVerses[0] as any) : null;
-    const surahNameEnglish = firstAyah?.surah_name_en || firstAyah?.surah_name || `Surah ${_currentSurahNumber}`;
+    const surahNameEnglish =
+      firstAyah?.surah_name_en || firstAyah?.surah_name || `Surah ${_currentSurahNumber}`;
     const juzNum = firstAyah?.juz || firstAyah?.juz_number;
     const bookmarkId = `page_${currentPageNum}`;
+
     const nowSaved = toggleBookmark({
       id: bookmarkId,
       surahId: _currentSurahNumber,
-      surahNameAr: surahName || "سُورَة",
+      surahNameAr: surahName || 'سُورَة',
       surahNameEn: surahNameEnglish,
       juzNumber: juzNum ? Number(juzNum) : undefined,
       pageNumber: currentPageNum,
@@ -849,7 +885,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     setIsSaved(nowSaved);
   }, [_currentSurahNumber, loadedPages, currentPageNum, surahName, scaleAnim, triggerHaptic]);
 
-  // Initialize reader with target page
+  // Initializing Reader
   useEffect(() => {
     let cancelled = false;
     const initReader = async () => {
@@ -876,15 +912,18 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
       }
     };
     initReader();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [mode, targetId, loadWindow]);
 
-  // Update surah name when page changes
+  // Synchronize surah header info
   useEffect(() => {
     const verses = loadedPages[currentPageNum];
     if (verses && verses.length > 0) {
       const firstAyah = verses[0] as any;
-      const sName = firstAyah.surah_name_ar || firstAyah.surah_name || `سُورَةُ ${firstAyah.surah_number || 1}`;
+      const sName =
+        firstAyah.surah_name_ar || firstAyah.surah_name || `سُورَةُ ${firstAyah.surah_number || 1}`;
       setSurahName(sName.startsWith('سُورَة') ? sName : `سُورَةُ ${sName}`);
 
       const sNum = Number(firstAyah.surah_number || firstAyah.surah_id || 1);
@@ -892,14 +931,14 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     }
   }, [currentPageNum, loadedPages]);
 
-  // Save last read surah
+  // Save last read position
   useEffect(() => {
     if (_currentSurahNumber) {
       saveLastReadSurah(_currentSurahNumber);
     }
   }, [_currentSurahNumber]);
 
-  // Check bookmark status for current page
+  // Check bookmark status
   useEffect(() => {
     if (currentPageNum) {
       const bookmarkId = `page_${currentPageNum}`;
@@ -907,14 +946,59 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     }
   }, [currentPageNum]);
 
-  // Get active window slots for pager
+  // Active Pager Slots Calculation
   const activeWindowSlots = useMemo(() => {
     const prev = currentPageNum > 1 ? currentPageNum - 1 : null;
     const next = currentPageNum < TOTAL_MUSHAF_PAGES ? currentPageNum + 1 : null;
     return [prev, currentPageNum, next];
   }, [currentPageNum]);
 
-  // Settings Modal component
+  // Scroll State Listener
+  const handlePageScrollStateChanged = useCallback((e: any) => {
+    const state = e.nativeEvent.pageScrollState;
+
+    if (state === 'dragging' || state === 'settling') {
+      isSwipingRef.current = true;
+    } else if (state === 'idle') {
+      isSwipingRef.current = false;
+
+      if (pendingPageRef.current !== null) {
+        const target = pendingPageRef.current;
+        pendingPageRef.current = null;
+        setCurrentPageNum(target);
+        loadWindow(target);
+        pagerRef.current?.setPageWithoutAnimation(1);
+      }
+    }
+  }, [loadWindow]);
+
+  // Page Selection Listener (Fixed RTL Indexing logic)
+  const handlePageSelected = useCallback(
+    (e: any) => {
+      const pos = e.nativeEvent.position;
+      const [prevPage, centerPage, nextPage] = activeWindowSlots;
+      let newPage = centerPage;
+
+      if (pos === 0 && prevPage !== null) {
+        newPage = prevPage;
+      } else if (pos === 2 && nextPage !== null) {
+        newPage = nextPage;
+      }
+
+      if (newPage !== currentPageNum) {
+        if (isSwipingRef.current) {
+          pendingPageRef.current = newPage;
+        } else {
+          setCurrentPageNum(newPage);
+          loadWindow(newPage);
+          pagerRef.current?.setPageWithoutAnimation(1);
+        }
+      }
+    },
+    [activeWindowSlots, currentPageNum, loadWindow]
+  );
+
+  // Render Reader Settings Modal
   const SettingsModal = useMemo(() => {
     return (
       <Modal
@@ -930,20 +1014,18 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            className={`rounded-t-3xl  ${
-              theme === 'dark' ? 'bg-slate-900' : 'bg-white'
-            }`}
+            className={`rounded-t-3xl ${isDark ? 'bg-slate-900' : 'bg-white'}`}
             style={{
-              maxHeight: SCREEN_HEIGHT * 0.85,
+              maxHeight: 400,
               paddingBottom: insets.bottom || 20,
             }}
           >
-            <View className={`flex-row items-center justify-between px-5 pt-4 pb-4 border-b ${
-              theme === 'dark' ? 'border-slate-800' : 'border-gray-100'
-            }`}>
-              <Text className={`text-lg font-semibold ${
-                theme === 'dark' ? 'text-slate-100' : 'text-gray-800'
-              }`}>
+            <View
+              className={`flex-row items-center justify-between px-5 pt-4 pb-4 border-b ${
+                isDark ? 'border-slate-800' : 'border-gray-100'
+              }`}
+            >
+              <Text className={`text-lg font-semibold ${isDark ? 'text-slate-100' : 'text-gray-800'}`}>
                 Reader Settings
               </Text>
               <TouchableOpacity
@@ -954,21 +1036,16 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
                 <MaterialCommunityIcons
                   name="close"
                   size={22}
-                  color={theme === 'dark' ? '#94A3B8' : '#64748B'}
+                  color={isDark ? '#94A3B8' : '#64748B'}
                 />
               </TouchableOpacity>
             </View>
 
-            <View className='px-5 py-4 '>
+            <View className="px-5 py-4">
               <View className="mb-6">
-                <View className="flex-row justify-between items-center">
-                  <Text className={`text-base font-semibold ${
-                    theme === 'dark' ? 'text-slate-200' : 'text-gray-700'
-                  }`}>
-                    Font Size
-                  </Text>
-
-                </View>
+                <Text className={`text-base font-semibold ${isDark ? 'text-slate-200' : 'text-gray-700'}`}>
+                  Font Size
+                </Text>
                 <Slider
                   style={{ width: '100%', height: 40 }}
                   minimumValue={14}
@@ -980,7 +1057,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
                     saveReaderFontSize(value);
                   }}
                   minimumTrackTintColor="#0F766E"
-                  maximumTrackTintColor={theme === 'dark' ? '#334155' : '#CBD5E1'}
+                  maximumTrackTintColor={isDark ? '#334155' : '#CBD5E1'}
                   thumbTintColor="#0F766E"
                 />
                 <View className="flex-row justify-between px-1">
@@ -988,11 +1065,10 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
                   <Text className="text-xs text-gray-400">Large</Text>
                 </View>
               </View>
-              {/* Theme Setting */}
+
+              {/* Theme Settings Selection */}
               <View className="mb-3">
-                <Text className={`text-base font-semibold mb-3 ${
-                  theme === 'dark' ? 'text-slate-200' : 'text-gray-700'
-                }`}>
+                <Text className={`text-base font-semibold mb-3 ${isDark ? 'text-slate-200' : 'text-gray-700'}`}>
                   Theme
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -1005,18 +1081,20 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
                         className={`px-4 py-2 rounded-full border ${
                           isSelected
                             ? 'bg-teal-50 border-teal-600'
-                            : theme === 'dark'
+                            : isDark
                             ? 'border-slate-700 bg-slate-800'
                             : 'border-gray-300 bg-white'
                         }`}
                       >
-                        <Text className={`${
-                          isSelected
-                            ? 'text-teal-600 font-semibold'
-                            : theme === 'dark'
-                            ? 'text-slate-300'
-                            : 'text-gray-600'
-                        }`}>
+                        <Text
+                          className={`${
+                            isSelected
+                              ? 'text-teal-600 font-semibold'
+                              : isDark
+                              ? 'text-slate-300'
+                              : 'text-gray-600'
+                          }`}
+                        >
                           {themeOption.label}
                         </Text>
                       </TouchableOpacity>
@@ -1029,77 +1107,33 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
         </Pressable>
       </Modal>
     );
-  }, [
-    settingsModalVisible,
-    fontSize,
-    theme,
-    insets.bottom,
-  ]);
+  }, [settingsModalVisible, fontSize, theme, isDark, insets.bottom]);
 
-  // Pager navigation refs and handlers
-  const isSwipingRef = useRef(false);
-  const pendingPageRef = useRef<number | null>(null);
-
-  // Handle page scroll state changes
-  const handlePageScrollStateChanged = useCallback((e: any) => {
-    const state = e.nativeEvent.pageScrollState;
-
-    if (state === 'dragging' || state === 'settling') {
-      isSwipingRef.current = true;
-    } else if (state === 'idle') {
-      isSwipingRef.current = false;
-
-      if (pendingPageRef.current !== null) {
-        const target = pendingPageRef.current;
-        pendingPageRef.current = null;
-        setCurrentPageNum(target);
-        loadWindow(target);
-      }
-    }
-  }, [loadWindow]);
-
-  // Handle page selection
-  const handlePageSelected = useCallback((e: any) => {
-    const pos = e.nativeEvent.position;
-    let newPage = currentPageNum;
-
-    if (pos === 0 && currentPageNum > 1) {
-      newPage = currentPageNum - 1;
-    } else if (pos === 2 && currentPageNum < TOTAL_MUSHAF_PAGES) {
-      newPage = currentPageNum + 1;
-    }
-
-    if (newPage !== currentPageNum) {
-      if (isSwipingRef.current) {
-        pendingPageRef.current = newPage;
-      } else {
-        setCurrentPageNum(newPage);
-        loadWindow(newPage);
-      }
-    }
-  }, [currentPageNum, loadWindow]);
-
-  // Loading state
+  // Loading Screen Fallback
   if (loading) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-white">
-        <ActivityIndicator size="large" color="#1c1c1e" />
+      <SafeAreaView
+        style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
+        className="flex-1 items-center justify-center"
+      >
+        <ActivityIndicator size="large" color="#0F766E" />
       </SafeAreaView>
     );
   }
 
-
-
-
-  // Main render
+  // Main Render View
   return (
-    <SafeAreaView edges={[]} className={`flex-1 ${isDark ? 'bg-slate-900' : 'bg-white'}`}
-      style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}>
-            <StatusBar
-              barStyle={isDark ? 'light-content' : 'dark-content'}
-              backgroundColor="transparent"
-              translucent
-            />
+    <SafeAreaView
+      edges={[]}
+      className={`flex-1 ${containerBg}`}
+      style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
+    >
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+        translucent
+      />
+
       {/* HEADER */}
       <Animated.View
         pointerEvents={isUiVisible ? 'auto' : 'none'}
@@ -1110,7 +1144,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
           opacity: uiOpacity,
         }}
       >
-        {/* Back Button */}
+        {/* Back Action */}
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           className="p-2 z-10"
@@ -1119,70 +1153,33 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
           <Text className={`text-xl ${textColor}`}>←</Text>
         </TouchableOpacity>
 
-        {/* Header Title View */}
+        {/* Title View */}
         <View style={{ width: 240, height: 50, justifyContent: 'center', alignItems: 'center' }}>
           {_currentSurahNumber ? (
-            <WebView
-              key={`header-surah-${_currentSurahNumber}`}
-              pointerEvents="none"
-              originWhitelist={['*']}
-              source={{
-                baseUrl: getBaseUrl(),
-                html: `
-                  <!DOCTYPE html>
-                  <html>
-                  <head>
-                    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-                    <style>
-                      ${fontCss}
-                      * {
-                        box-sizing: border-box;
-                        margin: 0;
-                        padding: 0;
-                        -webkit-tap-highlight-color: transparent;
-                        outline: none;
-                      }
-                      body {
-                        display: flex;
-                        justify-content: center;
-                        align-items: center;
-                        height: 100vh;
-                        background: transparent;
-                        overflow: hidden;
-                        pointer-events: none;
-                      }
-                      .header-icon {
-                        font-family: 'surah_names' !important;
-                        font-size: 42px;
-                        color: ${isDark ? '#F8FAFC' : '#0F172A'};
-                        line-height: 1;
-                        font-feature-settings: "liga" 1, "dlig" 1;
-                        -webkit-font-feature-settings: "liga" 1, "dlig" 1;
-                        text-rendering: optimizeLegibility;
-                      }
-                    </style>
-                  </head>
-                  <body>
-                    <span class="header-icon">${getSurahHeaderCharacter(_currentSurahNumber)}</span>
-                  </body>
-                  </html>
-                `,
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: 'surah_names',
+                fontSize: 40,
+                color: isDark ? '#F8FAFC' : '#0F172A',
+                textAlign: 'center',
+                includeFontPadding: false,
+                fontVariant: ['common-ligatures', 'discretionary-ligatures'],
               }}
-              style={{ width: 240, height: 50, backgroundColor: 'transparent' }}
-              scrollEnabled={false}
-              showsVerticalScrollIndicator={false}
-              showsHorizontalScrollIndicator={false}
-            />
+            >
+              {getSurahHeaderCharacter(_currentSurahNumber)}
+            </Text>
           ) : (
             <Text
               className={`text-center text-xl font-bold ${textColor}`}
               style={{ fontFamily: ARABIC_FONT }}
             >
-              {surahName || "سُورَة"}
+              {surahName || 'سُورَة'}
             </Text>
           )}
         </View>
-        {/* Bookmark Button */}
+
+        {/* Bookmark Switch */}
         <TouchableOpacity
           onPress={handleBookmarkPress}
           activeOpacity={0.7}
@@ -1191,14 +1188,15 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
         >
           <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
             <MaterialCommunityIcons
-              name={isSaved ? "bookmark" : "bookmark-outline"}
+              name={isSaved ? 'bookmark' : 'bookmark-outline'}
               size={24}
-              color={isSaved ? "#0F766E" : iconColor}
+              color={isSaved ? '#0F766E' : iconColor}
             />
           </Animated.View>
         </TouchableOpacity>
       </Animated.View>
-      {/* RTL PAGER VIEW WITH WEBVIEW PAGES */}
+
+      {/* RTL PAGER VIEW WITH MUSHAF PAGES */}
       <View className="flex-1">
         <PagerView
           ref={pagerRef}
@@ -1210,43 +1208,43 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
           onPageScrollStateChanged={handlePageScrollStateChanged}
           pageMargin={0}
         >
-          {activeWindowSlots.map((pNum, index) => (
-            <View key={pNum ? `page-${pNum}` : `empty-${index}`} className="flex-1">
-              {pNum ? (
-                <MushafPage
-                  pageNum={pNum}
-                  verses={loadedPages[pNum] || []}
-                  onToggleUi={toggleUi}
-                  onAyahLongPress={({ surahNumber, ayahNumber }) => {
-                              const pageVerses = loadedPages[pNum] || [];
-                              const matchedVerse = pageVerses.find(
-                                (v: any) =>
-                                  Number(v.surah_number || v.surah_id || 1) === Number(surahNumber) &&
-                                  Number(v.number_in_surah) === Number(ayahNumber)
-                              );
+          {activeWindowSlots.map((pNum, index) => {
+            const pageVerses = pNum ? loadedPages[pNum] || EMPTY_VERSES : EMPTY_VERSES;
+            const keyString = pNum ? `page-${pNum}` : `empty-${index}`;
 
-                              setSelectedAyahAudio({
-                                surahNum: Number(surahNumber),
-                                ayahNum: Number(ayahNumber),
-                                surahNameAr: matchedVerse?.surah_name_ar || `سورة ${surahNumber}`,
-                                ayahText: matchedVerse?.text || '',
-                              });
-                              setAudioModalVisible(true);
-                            }}
-                  fontSize={fontSize}
-                  theme={theme}
-                  isUiVisible={isUiVisible}
-                />
-              ) : (
-                <View className="flex-1 bg-white" />
-              )}
-            </View>
-          ))}
+            return (
+              <View
+                key={keyString}
+                className="flex-1"
+                style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
+              >
+                {pNum ? (
+                  <MushafPage
+                    pageNum={pNum}
+                    verses={pageVerses}
+                    onToggleUi={toggleUi}
+                    onAyahLongPress={(payload) => handleAyahLongPress(pNum, payload)}
+                    fontSize={fontSize}
+                    theme={theme}
+                    isUiVisible={isUiVisible}
+                  />
+                ) : (
+                  <View
+                    className="flex-1 items-center justify-center"
+                    style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
+                  >
+                    <ActivityIndicator size="small" color="#0F766E" />
+                  </View>
+                )}
+              </View>
+            );
+          })}
         </PagerView>
       </View>
+
       {/* FOOTER */}
       <EnhancedQuranFooter
-      isUiVisible={isUiVisible}
+        isUiVisible={isUiVisible}
         toggleUi={toggleUi}
         sliderValue={sliderValue}
         setSliderValue={setSliderValue}
@@ -1261,8 +1259,11 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
         insets={insets}
         uiOpacity={uiOpacity}
       />
+
       {/* SETTINGS MODAL */}
       {SettingsModal}
+
+      {/* AUDIO PLAYER MODAL */}
       {selectedAyahAudio && (
         <AyahAudioPlayerModal
           visible={audioModalVisible}
@@ -1270,8 +1271,8 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
           surahNumber={selectedAyahAudio.surahNum}
           ayahNumber={selectedAyahAudio.ayahNum}
           surahNameAr={selectedAyahAudio.surahNameAr || surahName}
-          ayahText={selectedAyahAudio.ayahText} // <--- Added: passes the verse text
-          onAyahChange={handleAyahChange}       // <--- Added: enables Next/Prev skipping
+          ayahText={selectedAyahAudio.ayahText}
+          onAyahChange={handleAyahChange}
           isDark={isDark}
         />
       )}

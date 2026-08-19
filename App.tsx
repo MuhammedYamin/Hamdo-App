@@ -2,7 +2,7 @@ import "./global.css";
 import React, { useEffect, useState } from "react";
 import { View, ActivityIndicator, StyleSheet, Text, Dimensions, AppState } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
-import { navigationRef, navigate } from './src/utils/navigationService';
+import { navigationRef } from './src/utils/navigationService';
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { LinearGradient } from 'react-native-linear-gradient';
@@ -33,20 +33,18 @@ const queryClient = new QueryClient({
   },
 });
 
-//  Hook to detect returning to the app from the Notification Bar
 function useNotificationNavigation() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', async (nextAppState) => {
       if (nextAppState === 'active') {
         try {
           const state = await TrackPlayer.getPlaybackState();
-          const currentState = state.state ?? state; // Handles both v3 and v4 return objects
+          const currentState = state.state ?? state;
 
           if (currentState === State.Playing || currentState === State.Paused) {
             const activeIndex = await TrackPlayer.getActiveTrackIndex();
             if (activeIndex !== undefined && activeIndex !== null) {
               const track = await TrackPlayer.getTrack(activeIndex);
-
               navigateToAudioPlayer(track?.surah, track?.reciter);
             }
           }
@@ -60,7 +58,6 @@ function useNotificationNavigation() {
   }, []);
 }
 
-// Inner Navigator Component where Navigation and Hooks exist safely
 function AppContent({ isAuthenticated }: { isAuthenticated: boolean }) {
   useNotificationNavigation();
 
@@ -84,20 +81,18 @@ export default function App() {
   useEffect(() => {
     const bootstrapDataEngine = async () => {
       try {
-        console.log('[Root App] Extracting/verifying background database...');
-        // 1. Quran DB (text, translations, metadata)
-        await quranDbService.initializeDatabase();
+        console.log('[Root App] Initializing background engines...');
 
-        // 2. Setup TrackPlayer Audio Engine for Notification & Lockscreen controls
-        await setupTrackPlayer();
+        // Parallel bootstrap: Initialize Quran DB and TrackPlayer concurrently for maximum speed
+        await Promise.all([
+          quranDbService.initializeDatabase(),
+          setupTrackPlayer(),
+        ]);
 
-        console.log('[Root App] All databases ready');
-
-        await new Promise<void>(resolve => setTimeout(resolve, 2000));
-
-        setIsDbReady(true);
+        console.log('[Root App] Engines initialized instantly.');
       } catch (error) {
         console.error('[Root App] Boot error:', error);
+      } finally {
         setIsDbReady(true);
       }
     };
@@ -148,7 +143,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#121212',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justify: 'space-between',
     paddingVertical: 64,
   },
   centerBlock: {

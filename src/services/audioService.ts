@@ -3,7 +3,7 @@ import TrackPlayer, {
   Event,
   AppKilledPlaybackBehavior,
 } from 'react-native-track-player';
-import { navigate } from '../utils/navigationService';
+
 
 // Registered for background remote events from Notification Bar & Lock Screen
 export const PlaybackService = async function () {

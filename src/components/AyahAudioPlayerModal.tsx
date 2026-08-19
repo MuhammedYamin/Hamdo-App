@@ -9,7 +9,8 @@ import {
   ScrollView,
   FlatList,
   Platform,
-  Switch
+  Switch,
+  StyleSheet
 } from 'react-native';
 import TrackPlayer, {
   usePlaybackState,
@@ -211,7 +212,6 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
   const getSurahCalligraphyHtml = (
     surahCode: string,
     cssFont: string,
-
   ) => `
     <!DOCTYPE html>
     <html>
@@ -251,11 +251,16 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleCloseModal}>
-      <Pressable className="flex-1 justify-end bg-black/50" onPress={handleCloseModal}>
+      <View className="flex-1 justify-end">
+        {/* Backdrop: Pressable overlay behind the modal card to close on outside tap */}
         <Pressable
-          onPress={(e) => e.stopPropagation()}
-          className={`rounded-t-3xl border-t px-5 pt-4 pb-6 ${bgContainer}`}
-        >
+          style={StyleSheet.absoluteFillObject}
+          className="bg-black/50"
+          onPress={handleCloseModal}
+        />
+
+        {/* Modal Content Box: Plain <View> so finger touches flow directly to ScrollView */}
+        <View className={`rounded-t-3xl border-t px-5 pt-4 pb-6 ${bgContainer}`}>
           {/* Top Handle Bar */}
           <View className="items-center mb-2">
             <View className={`w-10 h-1 rounded-full ${isDark ? 'bg-slate-700' : 'bg-gray-300'}`} />
@@ -263,51 +268,51 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
 
           {/* Header Bar */}
           <View className="flex-row items-center justify-between mb-3 px-1">
-            {/* Close Modal Button */}
             <TouchableOpacity onPress={handleCloseModal} className="p-1">
               <MaterialCommunityIcons name="close" size={24} color={iconColor} />
             </TouchableOpacity>
 
-            {/* Surah Calligraphy Title & Ayah Badge */}
-
-                <View style={{ width: 130, height: 36, justifyContent: 'center' }}>
-                  <WebView
-                    originWhitelist={['*']}
-                    source={{
-                      html: getSurahCalligraphyHtml(
-                        getSurahFontCode(surahNumber),
-                        fontCss || '',
-                      ),
-                      baseUrl: getBaseUrl(),
-                    }}
-                    style={{ backgroundColor: 'transparent' }}
-                    scrollEnabled={false}
-                    showsVerticalScrollIndicator={false}
-                    showsHorizontalScrollIndicator={false}
-                    androidLayerType="hardware"
-                  />
-                </View>
-
+            <View style={{ width: 130, height: 36, justifyContent: 'center' }}>
+              <WebView
+                originWhitelist={['*']}
+                source={{
+                  html: getSurahCalligraphyHtml(
+                    getSurahFontCode(surahNumber),
+                    fontCss || '',
+                  ),
+                  baseUrl: getBaseUrl(),
+                }}
+                style={{ backgroundColor: 'transparent' }}
+                scrollEnabled={false}
+                showsVerticalScrollIndicator={false}
+                showsHorizontalScrollIndicator={false}
+                androidLayerType="hardware"
+              />
+            </View>
           </View>
 
-          {/* Styled Border Box with Madina Uthmanic Typography */}
-          <View className={`mb-5 mx-1 rounded-2xl border p-4 min-h-[80px] max-h-[140px] ${textCardBg}`}>
+          {/* Scrollable Ayah Box */}
+          <View className={`mb-5 mx-1 rounded-2xl border px-3 py-2 h-36 ${textCardBg}`}>
             <ScrollView
               nestedScrollEnabled={true}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 2 }}
+              showsVerticalScrollIndicator={true}
+              indicatorStyle={isDark ? 'white' : 'black'}
+              contentContainerStyle={{
+                paddingVertical: 6,
+                paddingHorizontal: 4,
+              }}
             >
               <Text
                 className={`text-2xl text-center ${textColor}`}
                 style={{
                   fontFamily: 'KfgqpcHafsUthmanicScriptRegular-nARZ1',
                   writingDirection: 'rtl',
-                  lineHeight: 44,
+                  lineHeight: 46,
                   textAlign: 'center',
                   includeFontPadding: false,
                 }}
               >
-                {ayahText ? `${ayahText}${toArabicDigits(ayahNumber)}` : ''}
+                {ayahText ? `${ayahText} ${toArabicDigits(ayahNumber)}` : ''}
               </Text>
             </ScrollView>
           </View>
@@ -334,7 +339,6 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
               />
             </View>
 
-            {/* Previous Ayah Button */}
             <TouchableOpacity
               onPress={handlePreviousAyah}
               disabled={isLoading || ayahNumber <= 1}
@@ -343,7 +347,6 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
               <MaterialCommunityIcons name="skip-previous" size={32} color={iconColor} />
             </TouchableOpacity>
 
-            {/* Play/Pause Button */}
             <TouchableOpacity
               onPress={togglePlayPause}
               disabled={isLoading}
@@ -360,7 +363,6 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
               )}
             </TouchableOpacity>
 
-            {/* Next Ayah Button */}
             <TouchableOpacity
               onPress={handleNextAyah}
               disabled={isLoading || ayahNumber >= totalAyahsInSurah}
@@ -369,7 +371,6 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
               <MaterialCommunityIcons name="skip-next" size={32} color={iconColor} />
             </TouchableOpacity>
 
-            {/* Reciter Picker Button */}
             <TouchableOpacity
               onPress={() => setShowReciterPicker(true)}
               className="p-2 items-center justify-center"
@@ -377,8 +378,8 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
               <MaterialCommunityIcons name="account-voice" size={26} color={iconColor} />
             </TouchableOpacity>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
 
       {/* Reciter Selection Modal */}
       <Modal
@@ -387,10 +388,12 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
         animationType="fade"
         onRequestClose={() => setShowReciterPicker(false)}
       >
-        <Pressable
-          className="flex-1 bg-black/60 justify-end"
-          onPress={() => setShowReciterPicker(false)}
-        >
+        <View className="flex-1 justify-end">
+          <Pressable
+            style={StyleSheet.absoluteFillObject}
+            className="bg-black/60"
+            onPress={() => setShowReciterPicker(false)}
+          />
           <View className={`max-h-[50%] rounded-t-2xl p-5 ${bgContainer}`}>
             <Text className={`text-base font-bold mb-4 ${textColor}`}>Select Reciters:</Text>
             <FlatList
@@ -423,7 +426,7 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
               }}
             />
           </View>
-        </Pressable>
+        </View>
       </Modal>
     </Modal>
   );

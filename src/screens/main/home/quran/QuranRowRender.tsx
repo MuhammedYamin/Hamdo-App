@@ -20,7 +20,9 @@ export interface JuzListItem {
     juz_number: number;
     start_page: number;
     end_page: number;
-    surah_names: string[];
+  surah_names: string[];
+  name_ar: string;
+
 }
 
 export interface SavedRowItemProps {
@@ -85,20 +87,18 @@ export const SurahRow = React.memo(({ item, onPress }: { item: SurahItem; onPres
                     <Text style={styles.surahTitleEn}>
                         {item.name_en}
                     </Text>
-                    <Text style={styles.surahSubtitle}>
-                        Surah {surahNum}
-                    </Text>
+
+            <Text style={styles.ayahCount}>
+              {item.total_verses} Ayahs
+            </Text>
                 </View>
             </View>
 
-            {/* Right Side: Native Calligraphy Font & Verse Count */}
+            {/* Right Side */}
             <View style={styles.rightSection}>
-                <Text style={styles.surahCalligraphy}>
-                    {surahFontCode}
-                </Text>
-                <Text style={styles.ayahCount}>
-                    {item.total_verses} Ayahs
-                </Text>
+              <Text style={styles.surahCalligraphy}>
+                {surahFontCode}
+              </Text>
             </View>
         </TouchableOpacity>
     );
@@ -146,9 +146,9 @@ export const JuzRow = React.memo(({ item, onPress }: { item: JuzListItem; onPres
 
                 {/* Right Side: Arabic Calligraphy / Text */}
                 <View className="items-end">
-                    <Text variant="bold" className="text-[#065f46] text-[20px] font-arabic">
-                        الجزء {toArabicDigits(item.juz_number)}
-                    </Text>
+                  <Text variant="bold" className="text-[#065f46] text-[20px] font-arabic">
+                {item.name_ar} {toArabicDigits(item.juz_number)}
+            </Text>
 
                 </View>
             </View>
@@ -199,43 +199,6 @@ export const SavedRowItem: React.FC<SavedRowItemProps> = React.memo(({ item, onP
     year: 'numeric',
   });
 
-
-
-  // Reusable WebView HTML structure (identical to SurahRow)
-  const htmlContent = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-        <style>
-            ${fontCss}
-            * { box-sizing: border-box; margin: 0; padding: 0; }
-            body {
-                display: flex;
-                justify-content: flex-end;
-                align-items: center;
-                height: 100vh;
-                background: transparent;
-                overflow: hidden;
-            }
-            .surah-calligraphy {
-                font-family: 'surah_names' !important;
-                font-size: 35px;
-                margin-right: 10px;
-                color: #065f46;
-                line-height: 1;
-                font-feature-settings: "liga" 1, "dlig" 1;
-                -webkit-font-feature-settings: "liga" 1, "dlig" 1;
-                text-rendering: optimizeLegibility;
-            }
-        </style>
-    </head>
-    <body>
-        <span class="surah-calligraphy">${surahFontCode}</span>
-    </body>
-    </html>
-  `;
-
   const handleConfirmRemove = useCallback(() => {
     setShowConfirmModal(false);
     onUnsave(item);
@@ -257,26 +220,30 @@ export const SavedRowItem: React.FC<SavedRowItemProps> = React.memo(({ item, onP
               {item.surahNameEn}
             </Text>
 
-            <Text className=" text-[13px] text-zinc-500">
+            <Text className="text-[13px] text-zinc-500">
               Page {item.pageNumber ?? 'N/A'} {item.juzNumber != null ? `• Juz ${item.juzNumber}` : ''}
             </Text>
           </View>
         </View>
 
-        {/* Right Side: Calligraphy WebView + Saved Date + Red Remove Action */}
+        {/* Right Side: Calligraphy Text + Saved Date + Red Remove Action */}
         <View className="items-end flex-row">
-          <View className="items-end">
-            <View style={{ width: 120, height: 36, justifyContent: 'center' }}>
-              <WebView
-                originWhitelist={['*']}
-                source={{ html: htmlContent, baseUrl: getBaseUrl() }}
-                style={{ backgroundColor: 'transparent' }}
-                scrollEnabled={false}
-                showsVerticalScrollIndicator={false}
-                showsHorizontalScrollIndicator={false}
-                androidLayerType="hardware"
-              />
-            </View>
+          <View className="items-end justify-center">
+            {/* Native Calligraphy Text */}
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: 'surah_names', // Ensure this exact name is loaded via useFonts
+                fontSize: 32,
+                color: '#065f46',
+                textAlign: 'right',
+                includeFontPadding: false,
+                fontVariant: ['common-ligatures', 'discretionary-ligatures'],
+              }}
+            >
+              {surahFontCode}
+            </Text>
+
             <Text className="text-gray-400 text-[11px] mt-0.5 tracking-wide uppercase">
               {savedDate}
             </Text>
@@ -284,7 +251,7 @@ export const SavedRowItem: React.FC<SavedRowItemProps> = React.memo(({ item, onP
 
           <TouchableOpacity
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            className="p-4 rounded-full  justify-center items-center"
+            className="p-4 rounded-full justify-center items-center"
             onPress={(e) => {
               e.stopPropagation();
               setShowConfirmModal(true);
@@ -383,7 +350,7 @@ export const AudioRow = React.memo(({ item, onPress }: AudioRowProps) => {
                         {item.nameTransliterated}
                     </Text>
                     <Text style={styles.surahSubtitle}>
-                        Surah {surahNum}
+                      Click to play
                     </Text>
                 </View>
             </View>
@@ -393,10 +360,7 @@ export const AudioRow = React.memo(({ item, onPress }: AudioRowProps) => {
                 <Text style={styles.surahCalligraphy}>
                     {surahFontCode}
                 </Text>
-                {/* Optional: Instead of total ayahs, just indicate it's the audio version */}
-                <Text style={styles.ayahCount}>
-                    Listen
-                </Text>
+
             </View>
         </TouchableOpacity>
     );
@@ -419,27 +383,41 @@ const styles = StyleSheet.create({
     },
     textMargin: {
         marginLeft: 16,
-        flex: 1,
+      flex: 1,
+
     },
     surahTitleEn: {
-        fontSize: 17,
+        fontSize: 18,
         fontWeight: '500',
-        color: '#065F46',
+      color: '#065F46',
+          includeFontPadding: false,
+          lineHeight: 18,
+          marginBottom: 2,
     },
     surahSubtitle: {
         marginTop: 2,
-        fontSize: 13,
-        color: '#71717A',
+        fontSize: 11,
+      color: '#71717A',
+          includeFontPadding: false,
+          lineHeight: 14,
     },
     rightSection: {
         alignItems: 'flex-end',
-        justifyContent: 'center',
-    },
+      justifyContent: 'center',
+        overflow: 'visible',
+  },
+
     surahCalligraphy: {
         fontFamily: 'surah_names',
-        fontSize: 32,
+        fontSize: 40,
         color: '#065F46',
-        lineHeight: 36,
+      lineHeight: 36,
+      paddingHorizontal: 8,
+      overflow: 'visible',
+      includeFontPadding: false,
+      minWidth: 80,             // Creates extra internal canvas room on both sides
+          textAlign: 'center',       // Moves the rendering origin away from x = 0
+          writingDirection: 'ltr',   // Prevents RTL layout from flipping side bearings
     },
     ayahCount: {
         color: '#9CA3AF',
