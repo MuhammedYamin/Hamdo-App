@@ -49,7 +49,7 @@ export default function KitabListScreen() {
   }, [categoryKey, rawDataset]);
 
   const renderKitabItem = ({ item }: { item: any }) => {
-s    const englishTitle =
+    const englishTitle =
       item.titles?.en ||
       item.title_en ||
       item.title ||
