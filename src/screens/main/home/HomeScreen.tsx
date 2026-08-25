@@ -20,13 +20,13 @@ import { CompositeNavigationProp } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import Text from '../../../components/TextWrapper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTodayHijri } from '../../../hooks/useTodayHijri'; // Adjust path
+import { useTodayHijri } from '../../../hooks/useTodayHijri';
 
 
 
 const { width } = Dimensions.get("window");
-const CARD_WIDTH = width - 60; // Slightly smaller to show the next/prev cards
-const SPACING = 12; // The gap between cards
+const CARD_WIDTH = width - 60;
+const SPACING = 12;
 
 // --- Types ---
 interface QuickLinkProps {
@@ -147,7 +147,7 @@ const HomeScreen: React.FC = () => {
             </TouchableOpacity>
             <View className="flex-row items-center">
               <View className="items-end mr-3">
-                <Text variant="semibold" className="text-white text-xl tracking-tight">Home</Text>
+                <Text variant="semibold" className="text-white text-xl tracking-tight">Loc</Text>
                 <Text variant="light" className="text-white/80 text-sm font-light">kota padukare</Text>
               </View>
               <Image
@@ -191,7 +191,6 @@ const HomeScreen: React.FC = () => {
             </View>
           </Animated.View>
         </View>
-
         {/* INDEX 1:  LINKS SECTION */}
         <View className="bg-white rounded-t-[40px]">
           <View className="pt-6 px-3 pb-3">
@@ -221,18 +220,16 @@ const HomeScreen: React.FC = () => {
                 </View>
 
                 <View className="w-1/2 p-1">
-                  <QuickLinkItem title="Kithab" img={require("../../../../assets/images/icons/kithab.webp")} />
+                  <QuickLinkItem title="Kitab" img={require("../../../../assets/images/icons/kithab.webp")}
+                    onPress={() => navigation.navigate('Kitab')}
+                  />
                 </View>
-
               </View>
 
               {/* RIGHT BIG CARD */}
               <View className="w-[40%] p-1">
-                <QuickLinkItem
-                  title="Quran"
-                  img={require("../../../../assets/images/icons/quran.webp")}
+                <QuickLinkItem title="Quran" img={require("../../../../assets/images/icons/quran.webp")}
                   size="large"
-
                   onPress={() => {
                    console.log(`[NAV] Quran button pressed at ${Date.now()}`);
                     navigation.navigate('Quran')
@@ -415,12 +412,12 @@ const HomeScreen: React.FC = () => {
 
           {/* DONATION SECTION */}
           <LinearGradient
-            colors={['rgba(255, 255, 255, 0)', '#C1F2D0', '#74D695']} // Fades from transparent white to green
+            colors={['rgba(255, 255, 255, 0)', '#C1F2D0', '#74D695']}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={{
               marginBottom: 40,
-              padding: 3, // This creates the "border" space around the inner button
+              padding: 3,
               paddingLeft: 24,
               borderRadius: 50,
               flexDirection: 'row',
@@ -442,7 +439,6 @@ const HomeScreen: React.FC = () => {
               className="bg-[#34A853] px-8 right-2 items-center justify-center rounded-full"
               style={{
                 paddingVertical: 13,
-                // Optional: Add a subtle inner shadow/glow
                 shadowColor: '#000',
                 shadowOffset: { width: 0, height: 2 },
                 shadowOpacity: 0.1,

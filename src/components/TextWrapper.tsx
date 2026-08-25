@@ -36,7 +36,7 @@ const poppinsMap: Record<Variant, string> = {
 const rawyMap: Record<Variant, string> = {
   regular: 'VIPRawy-Regular',
   bold: 'VIPRawy-Bold',
-  semibold: 'VIPRawy-Bold', // fallback
+  semibold: 'VIPRawy-Bold',
   medium: 'VIPRawy-Regular',
   light: 'VIPRawy-Thin',
   thin: 'VIPRawy-Thin',
@@ -53,7 +53,7 @@ export default function AppText({
   const isArabic =
     arabic ||
     (typeof children === 'string' &&
-      /[\u0600-\u06FF]/.test(children)); // auto-detect Arabic
+      /[\u0600-\u06FF]/.test(children));
 
   const fontFamily = isArabic
     ? rawyMap[variant]

@@ -19,7 +19,7 @@ export const quranDbService = {
   async initializeDatabase(): Promise<DB> {
     const startTime = Date.now();
     console.log('--------------------------------------------------');
-    console.log('[QURAN_DB] 🚀 initializeDatabase() triggered');
+    console.log('[QURAN_DB] initializeDatabase() triggered');
 
     if (this.privateDbInstance) {
       console.log('[QURAN_DB] ⚡ Returned existing active DB instance in memory (0ms)');
@@ -54,7 +54,6 @@ export const quranDbService = {
         console.log(`   - MMKV Installed Key Present: ${isInstalled}`);
         console.log(`   - Stored Hash Value: "${storedHash ?? 'NONE'}"`);
 
-        // ⚡ FAST PATH: File exists on disk AND has been registered in MMKV
         if (targetDbExists && isInstalled && dbFileSize > 0) {
           console.log(`[QURAN_DB] ⚡ FAST PATH TRIGGERED: Database is ready on disk. Opening connection directly...`);
           const db = this.connectToDatabase();
@@ -63,7 +62,6 @@ export const quranDbService = {
           return db;
         }
 
-        // 🐢 SLOW PATH: First launch, fresh install, or missing/corrupted file
         console.log('[QURAN_DB] 🐢 SLOW PATH TRIGGERED: Database missing or unregistered. Starting extraction...');
         const tempArchivePath = `${FS.CachesDirectoryPath}/${ARCHIVE_NAME}`;
 
@@ -115,11 +113,10 @@ export const quranDbService = {
   },
 
   async resolveNativeDbPath(): Promise<string> {
-    if (this.privateDbInstance) {
-      return this.privateDbInstance.getDbPath ? this.privateDbInstance.getDbPath() : TARGET_DB_PATH;
+    if (this.privateDbInstance?.getDbPath) {
+      return this.privateDbInstance.getDbPath();
     }
 
-    // Open temporary instance to let op-sqlite resolve the platform-specific path
     const tempDb = open({ name: DB_NAME, location: 'default' });
     const resolvedPath = tempDb.getDbPath ? tempDb.getDbPath() : TARGET_DB_PATH;
     tempDb.close();

@@ -2,8 +2,8 @@
 import { useMemo, useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from '@react-navigation/native';
-import { getHijriCalendar } from '../services/calenderApi'; 
-import { getHijriOffset } from '../utils/storage';   
+import { getHijriCalendar } from '../services/calenderApi';
+import { getHijriOffset } from '../utils/storage';
 
 export const useTodayHijri = () => {
     const isFocused = useIsFocused();
@@ -25,7 +25,7 @@ export const useTodayHijri = () => {
             12.97,
             77.59
         ),
-        staleTime: 1000 * 60 * 60 * 24, // 24 Hours cache lock
+        staleTime: 1000 * 60 * 60 * 24,
     });
 
     const parsedHijriObject = useMemo(() => {

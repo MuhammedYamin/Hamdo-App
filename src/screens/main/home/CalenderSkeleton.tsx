@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing, StyleSheet, Dimensions } from 'react-native';
-import { LinearGradient } from 'react-native-linear-gradient'; // Or react-native-linear-gradient
+import { LinearGradient } from 'react-native-linear-gradient';
 
 const { width } = Dimensions.get('window');
-const CONTAINER_WIDTH = width - 32; // Adjust based on your padding
+const CONTAINER_WIDTH = width - 32;
 
 const SkeletonItem = () => (
     <View className="w-[14.2%] aspect-square items-center justify-center mb-2">

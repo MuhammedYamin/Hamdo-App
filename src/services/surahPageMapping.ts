@@ -7,7 +7,6 @@ export interface SurahPageInfo {
   startPage: number;
 }
 
-// Complete 114 Surah Start Pages in Standard 604-Page Madani Mushaf
 export const SURAH_START_PAGES: SurahPageInfo[] = [
   { number: 1, nameTransliterated: 'Al-Fatiha', nameArabic: 'الفاتحة', startPage: 1 },
   { number: 2, nameTransliterated: 'Al-Baqarah', nameArabic: 'البقرة', startPage: 2 },

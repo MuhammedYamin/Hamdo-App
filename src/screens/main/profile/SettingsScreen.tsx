@@ -47,11 +47,11 @@ const SettingsScreen: React.FC = () => {
     const navigation = useNavigation();
 
     return (
-        <View className="flex-1 bg-[#F8FAFC]"> 
+        <View className="flex-1 bg-[#F8FAFC]">
 
-            {/* 1. HEADER GRADIENT (Lighter version of your colors) */}
+            {/* 1. HEADER GRADIENT  */}
             <LinearGradient
-                colors={['#90c292', '#E2EED8', '#F8FAFC']} 
+                colors={['#90c292', '#E2EED8', '#F8FAFC']}
                 locations={[0, 0.6, 1]}
                 style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 220 }}
             />

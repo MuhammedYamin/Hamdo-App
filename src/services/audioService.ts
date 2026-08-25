@@ -3,34 +3,100 @@ import TrackPlayer, {
   Event,
   AppKilledPlaybackBehavior,
 } from 'react-native-track-player';
+import { getSurahByNumber } from '../services/surahPageMapping';
+import { getSurahAudioUrl } from '../utils/quranAudio';
+import { isNetworkConnected, showOfflineToast } from '../utils/network';
 
-
-// Registered for background remote events from Notification Bar & Lock Screen
 export const PlaybackService = async function () {
   TrackPlayer.addEventListener(Event.RemotePlay, () => TrackPlayer.play());
   TrackPlayer.addEventListener(Event.RemotePause, () => TrackPlayer.pause());
-  TrackPlayer.addEventListener(Event.RemoteNext, () => {});
-  TrackPlayer.addEventListener(Event.RemotePrevious, () => {});
   TrackPlayer.addEventListener(Event.RemoteStop, () => TrackPlayer.reset());
 
-  // 🟢 Handles notification click if supported by event listener
+  TrackPlayer.addEventListener(Event.RemoteNext, async () => {
+    try {
+      const connected = await isNetworkConnected();
+      if (!connected) {
+        showOfflineToast('No internet connection.');
+        return;
+      }
+
+      const activeTrack = await TrackPlayer.getActiveTrack();
+      if (!activeTrack?.surah?.number || !activeTrack?.reciter) return;
+
+      const currentSurahNumber = activeTrack.surah.number;
+      if (currentSurahNumber >= 114) return;
+
+      const nextSurah = getSurahByNumber(currentSurahNumber + 1);
+      if (!nextSurah) return;
+
+      const reciter = activeTrack.reciter;
+      const url = getSurahAudioUrl(nextSurah.number, reciter.serverUrl);
+
+      await TrackPlayer.reset();
+      await TrackPlayer.add({
+        id: `surah-${nextSurah.number}-${reciter.id}`,
+        url,
+        title: nextSurah.nameTransliterated,
+        artist: reciter.name,
+        album: `Surah ${nextSurah.number}`,
+        surah: nextSurah,
+        reciter,
+      });
+      await TrackPlayer.play();
+    } catch (error) {
+      console.error('[PlaybackService] Error handling RemoteNext:', error);
+    }
+  });
+
+  TrackPlayer.addEventListener(Event.RemotePrevious, async () => {
+    try {
+      const connected = await isNetworkConnected();
+      if (!connected) {
+        showOfflineToast('No internet connection.');
+        return;
+      }
+
+      const activeTrack = await TrackPlayer.getActiveTrack();
+      if (!activeTrack?.surah?.number || !activeTrack?.reciter) return;
+
+      const currentSurahNumber = activeTrack.surah.number;
+      if (currentSurahNumber <= 1) return;
+
+      const prevSurah = getSurahByNumber(currentSurahNumber - 1);
+      if (!prevSurah) return;
+
+      const reciter = activeTrack.reciter;
+      const url = getSurahAudioUrl(prevSurah.number, reciter.serverUrl);
+
+      await TrackPlayer.reset();
+      await TrackPlayer.add({
+        id: `surah-${prevSurah.number}-${reciter.id}`,
+        url,
+        title: prevSurah.nameTransliterated,
+        artist: reciter.name,
+        album: `Surah ${prevSurah.number}`,
+        surah: prevSurah,
+        reciter,
+      });
+      await TrackPlayer.play();
+    } catch (error) {
+      console.error('[PlaybackService] Error handling RemotePrevious:', error);
+    }
+  });
+
   TrackPlayer.addEventListener(Event.RemoteDuck, () => {});
 };
 
-// Module-level flag to track setup state across screen renders
 let isInitialized = false;
 
-// Setup player configuration safely
 export const setupTrackPlayer = async (): Promise<boolean> => {
   if (isInitialized) {
     return true;
   }
 
   try {
-    // 1. Setup player instance
     await TrackPlayer.setupPlayer({});
 
-    // 2. Configure Native Notification Player UI Options
     await TrackPlayer.updateOptions({
       android: {
         appKilledPlaybackBehavior:
@@ -52,13 +118,12 @@ export const setupTrackPlayer = async (): Promise<boolean> => {
     });
 
     isInitialized = true;
-    console.log('[TrackPlayer] Setup completed successfully');
     return true;
   } catch (error: any) {
-    // If player is already initialized, treat it as success
     if (
       error?.message &&
-      error.message.includes('already been initialized')
+      (error.message.includes('already been initialized') ||
+        error.message.includes('already initialized'))
     ) {
       isInitialized = true;
       return true;

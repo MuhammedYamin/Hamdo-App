@@ -53,6 +53,7 @@ const KEYS = {
   THEME: 'selected_theme',
   ADHKAR: 'selected_adhkar',
   SOUND: 'sound_enabled',
+  MAX_COUNTER: 'counter_max_target_value',
   PRAYER_MADHAB: 'prayer_madhab',
   PRAYER_METHOD: 'prayer_method',
   PRAYER_OFFSETS: 'prayer_offsets',
@@ -214,6 +215,13 @@ export const getSoundEnabled = (): boolean =>
   storage.getBoolean?.(KEYS.SOUND) ?? true;
 export const saveSoundEnabled = (value: boolean) =>
   storage.set(KEYS.SOUND, value);
+
+// counter max value
+export const getMaxCounter = (): string =>
+  storage.getString(KEYS.MAX_COUNTER) || '100';
+
+export const saveMaxCounter = (value: string) =>
+  storage.set(KEYS.MAX_COUNTER, value);
 
 // Last read surah
 export const getLastReadSurah = (): number | undefined =>

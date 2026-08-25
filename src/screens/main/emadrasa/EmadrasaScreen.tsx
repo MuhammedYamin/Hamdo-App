@@ -6,10 +6,8 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-// Add ": number" to define the parameter type
 const scale = (size: number): number => (SCREEN_WIDTH / 375) * size;
 
-// Mock Assets - Replace these with your actual require() paths
 const ASSETS = {
   MAULANA_BANNER: require('../../../../assets/images/emadrasa/moulana_banner.webp'),
   EXPLORE_BANNER: require('../../../../assets/images/emadrasa/explore_banner.webp'),
@@ -35,9 +33,7 @@ const EmadrasaContent = () => {
     let isMounted = true;
 
     const loop = () => {
-      // wait while visible
       Animated.delay(2000).start(() => {
-        // fade out
         Animated.timing(fadeAnim, {
           toValue: 0,
           duration: 500,
@@ -45,17 +41,15 @@ const EmadrasaContent = () => {
         }).start(() => {
           if (!isMounted) return;
 
-          // switch text EXACTLY when invisible
           setShowEnglish(prev => !prev);
 
-          // fade in
           Animated.timing(fadeAnim, {
             toValue: 1,
             duration: 500,
             useNativeDriver: true,
           }).start(() => {
             if (!isMounted) return;
-            loop(); // repeat
+            loop();
           });
         });
       });
@@ -72,7 +66,7 @@ const EmadrasaContent = () => {
 
   return (
     <View className="flex-1 bg-[#121212]">
-      {/* 1. FIXED BACKGROUND */}
+      {/*  FIXED BACKGROUND */}
       <LinearGradient
         colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
         locations={[0, 0.3, 0.6, 1]}
@@ -85,7 +79,7 @@ const EmadrasaContent = () => {
         }}
       />
 
-      {/* 2. FIXED HEADER */}
+      {/*  FIXED HEADER */}
       <View className="flex-row justify-between items-center px-6 pt-3 pb-5 mt-10">
           <Animated.View style={{ opacity: fadeAnim }}
           className={"ml-3 "}
@@ -119,7 +113,7 @@ const EmadrasaContent = () => {
 
       <View className="flex-1 bg-white rounded-t-[40px] overflow-hidden">
         <View className="h-1 bg-white"/>
-      
+
         <ScrollView
           showsVerticalScrollIndicator={false}
           style={{ borderTopLeftRadius: 43, borderTopRightRadius: 43,   overflow: 'hidden' }}

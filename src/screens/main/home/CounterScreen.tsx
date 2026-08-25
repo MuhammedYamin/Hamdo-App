@@ -1,308 +1,334 @@
 import {
-    View,
-    Dimensions,
-    ImageBackground,
-    Animated,
-    TextInput,
-    Pressable,
-    ScrollView,
-    Modal,
+  View,
+  Dimensions,
+  ImageBackground,
+  Animated,
+  TextInput,
+  Pressable,
+  ScrollView,
+  Modal,
   PanResponder,
-    TouchableOpacity
-} from "react-native";
-import { LinearGradient } from "react-native-linear-gradient";
-import { useNavigation } from "@react-navigation/native";
-import { useRef, useState, useEffect } from "react";
+  TouchableOpacity,
+  Text as RNText,
+} from 'react-native';
+import { LinearGradient } from 'react-native-linear-gradient';
+import { useNavigation } from '@react-navigation/native';
+import { useRef, useState, useEffect } from 'react';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import ReactNativeHapticFeedback from "react-native-haptic-feedback";
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import Sound from 'react-native-sound';
 import Text from '../../../components/TextWrapper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useSettings } from "../../../hooks/useSettings";
-
-
+import {
+  getCounter,
+  saveCounter,
+  getTheme,
+  saveTheme,
+  getAdhkar,
+  saveAdhkar,
+  getSoundEnabled,
+  saveSoundEnabled,
+  getMaxCounter,
+  saveMaxCounter,
+} from '../../../utils/storage';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_HEIGHT < 700;
 
 interface AdhkarItem {
-    id: number;
-    english: string;
-    arabic: string;
+  id: number;
+  english: string;
+  arabic: string;
 }
 
-
 export default function CounterScreen() {
-    const navigation = useNavigation();
-    const [maxCount, setMaxCount] = useState("100");
-    const [bgImage] = useState(require("../../../../assets/images/ziker_bg.webp"));
-    const scaleAnim = useRef(new Animated.Value(1)).current;
-    const themes = [
-        { id: 1, img: require('../../../../assets/images/ball1.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
-        { id: 2, img: require('../../../../assets/images/ball2.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
-        { id: 3, img: require('../../../../assets/images/ball3.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
-        { id: 4, img: require('../../../../assets/images/ball4.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
-        { id: 5, img: require('../../../../assets/images/ball5.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
-        { id: 6, img: require('../../../../assets/images/ball6.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
-        { id: 7, img: require('../../../../assets/images/ball7.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
-    ];
-    // adhkar menu
-    const adhkarList: AdhkarItem[] = [
-        { id: 1, english: "Sallallahu Ala Muhammad\nSallallahu Alaihi Wasallam", arabic: "صلى الله على محمد صلى الله عليه وسلم" },
-        { id: 2, english: "Subhanallahi Wa Bihamdihi", arabic: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ" },
-        { id: 3, english: "Alhamdulillah", arabic: "الْحَمْدُ لِلَّهِ" },
-        { id: 4, english: "Astaghfirullah", arabic: "أَسْتَغْفِرُ اللَّهَ" },
-        { id: 5, english: "Allahu Akbar", arabic: "اللَّهُ أَكْبَرُ" },
-        { id: 6, english: "La ilaha illallah", arabic: "لَا إِلَٰهَ إِلَّا ٱللَّٰهُ" },
-        { id: 7, english: "Subhanallah", arabic: "سُبْحَانَ ٱللَّٰهِ" },
-        { id: 8, english: "La hawla wa la quwwata illa بالله", arabic: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ" },
-        { id: 9, english: "Subhanallahi Wa Bihamdihi\nSubhanallahil Azeem", arabic: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ سُبْحَانَ اللَّهِ الْعَظِيمِ" },
-        { id: 10, english: "Allahumma Salli Ala Muhammad", arabic: "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ" },
-        { id: 11, english: "Allahumma Innaka Afuwwun Tuhibbul Afwa Fa'fu Anni", arabic: "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي" },
-        { id: 12, english: "Hasbiyallahu La Ilaha Illa Huwa", arabic: "حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ" },
+  const navigation = useNavigation();
 
-    ];
-    const {
-        count,
-        setCount,
-        theme: selectedTheme,
-        setTheme: setSelectedTheme,
-        adhkar: selectedAdhkar,
-        setAdhkar: setSelectedAdhkar,
-        soundEnabled: isSoundEnabled,
-        setSoundEnabled: setIsSoundEnabled,
-    } = useSettings(themes, adhkarList);
+  const themes = [
+    { id: 1, img: require('../../../../assets/images/ball1.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
+    { id: 2, img: require('../../../../assets/images/ball2.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
+    { id: 3, img: require('../../../../assets/images/ball3.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
+    { id: 4, img: require('../../../../assets/images/ball4.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
+    { id: 5, img: require('../../../../assets/images/ball5.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
+    { id: 6, img: require('../../../../assets/images/ball6.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
+    { id: 7, img: require('../../../../assets/images/ball7.webp'), glow1: '#FF4D4D', glow2: '#34A853' },
+  ];
 
-    const decrement = () => {
-        const newCount = Math.max(0, count - 1);
-        setCount(newCount);
+  const adhkarList: AdhkarItem[] = [
+    { id: 1, english: "Sallallahu Ala Muhammad\nSallallahu Alaihi Wasallam", arabic: "صلى الله على محمد صلى الله عليه وسلم" },
+    { id: 2, english: "Subhanallahi Wa Bihamdihi", arabic: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ" },
+    { id: 3, english: "Alhamdulillah", arabic: "الْحَمْدُ لِلَّهِ" },
+    { id: 4, english: "Astaghfirullah", arabic: "أَسْتَغْفِرُ اللَّهَ" },
+    { id: 5, english: "Allahu Akbar", arabic: "اللَّهُ أَكْبَرُ" },
+    { id: 6, english: "La ilaha illallah", arabic: "لَا إِلَٰهَ إِلَّا ٱللَّٰهُ" },
+    { id: 7, english: "Subhanallah", arabic: "سُبْحَانَ ٱللَّٰهِ" },
+    { id: 8, english: "La hawla wa la quwwata illa بالله", arabic: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ" },
+    { id: 9, english: "Subhanallahi Wa Bihamdihi\nSubhanallahil Azeem", arabic: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ سُبْحَانَ اللَّهِ الْعَظِيمِ" },
+    { id: 10, english: "Allahumma Salli Ala Muhammad", arabic: "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ" },
+    { id: 11, english: "Allahumma Innaka Afuwwun Tuhibbul Afwa Fa'fu Anni", arabic: "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي" },
+    { id: 12, english: "Hasbiyallahu La Ilaha Illa Huwa", arabic: "حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ" },
+  ];
+
+  // Direct MMKV synchronous lazy initialization
+  const [count, setCount] = useState<number>(() => getCounter());
+  const [maxCount, setMaxCount] = useState<string>(() => getMaxCounter() || "100");
+  const [selectedTheme, setSelectedTheme] = useState<any>(() => getTheme() || themes[0]);
+  const [selectedAdhkar, setSelectedAdhkar] = useState<AdhkarItem>(() => getAdhkar() || adhkarList[0]);
+  const [isSoundEnabled, setIsSoundEnabled] = useState<boolean>(() => getSoundEnabled());
+
+  const [bgImage] = useState(require('../../../../assets/images/ziker_bg.webp'));
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  // Handlers with synchronous MMKV saving
+  const handleMaxCountChange = (val: string) => {
+    setMaxCount(val);
+    saveMaxCounter(val);
+  };
+
+  const handleSelectTheme = (theme: any) => {
+    setSelectedTheme(theme);
+    saveTheme(theme);
+  };
+
+  const handleToggleSound = () => {
+    const nextState = !isSoundEnabled;
+    setIsSoundEnabled(nextState);
+    saveSoundEnabled(nextState);
+  };
+
+  const decrement = () => {
+    const newCount = Math.max(0, count - 1);
+    setCount(newCount);
+    saveCounter(newCount);
+  };
+
+  const reset = () => {
+    setCount(0);
+    saveCounter(0);
+  };
+
+  const [modalVisible, setModalVisible] = useState(false);
+
+  const handleSelect = (item: AdhkarItem) => {
+    setSelectedAdhkar(item);
+    saveAdhkar(item);
+    setModalVisible(false);
+  };
+
+  // Audio and vibration
+  const options = {
+    enableVibrateFallback: true,
+    ignoreAndroidSystemSettings: false,
+  };
+  const [isVibrateEnabled, setIsVibrateEnabled] = useState(true);
+
+  Sound.setCategory('Playback');
+  const [clickSound, setClickSound] = useState<Sound | null>(null);
+
+  useEffect(() => {
+    const sound = new Sound('click', Sound.MAIN_BUNDLE, (error) => {
+      if (error) {
+        console.log('failed to load the sound', error);
+        return;
+      }
+      setClickSound(sound);
+    });
+
+    return () => {
+      if (sound) sound.release();
     };
-    const reset = () => {
-        setCount(0);
-    };
+  }, []);
 
-    const [modalVisible, setModalVisible] = useState(false);
+  const pulseValue = useRef(new Animated.Value(1)).current;
+  const swirlValue = useRef(new Animated.Value(0)).current;
 
-    const handleSelect = (item: AdhkarItem) => {
-        setSelectedAdhkar(item);
-        setModalVisible(false);
-    };
+  // Incrementor
+  const handleIncrement = () => {
+    const newCount = count + 1;
+    setCount(newCount);
+    saveCounter(newCount);
 
+    Animated.parallel([
+      Animated.sequence([
+        Animated.timing(pulseValue, { toValue: 1.1, duration: 50, useNativeDriver: true }),
+        Animated.spring(pulseValue, { toValue: 1, friction: 3, useNativeDriver: true }),
+      ]),
+      Animated.timing(swirlValue, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+    ]).start(() => swirlValue.setValue(0));
 
-    // Audio and vibration
-    const options = {
-        enableVibrateFallback: true,
-        ignoreAndroidSystemSettings: false,
-    };
-    const [isVibrateEnabled, setIsVibrateEnabled] = useState(true);
+    if (isVibrateEnabled) {
+      ReactNativeHapticFeedback.trigger('impactLight', options);
+    }
 
-    Sound.setCategory('Playback');
-    const [clickSound, setClickSound] = useState<Sound | null>(null);
+    if (isSoundEnabled && clickSound) {
+      clickSound.stop(() => {
+        clickSound.play();
+      });
+    }
+  };
 
-    useEffect(() => {
-        // Android: android/app/src/main/res/raw/click.mp3
-        // iOS: Just add the file to the project in Xcode
-        const sound = new Sound('click', Sound.MAIN_BUNDLE, (error) => {
-            if (error) {
-                console.log('failed to load the sound', error);
-                return;
-            }
-            console.log("sound loaded");
-            setClickSound(sound);
-        });
+  const panY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
 
-        return () => {
-            if (sound) sound.release();
-        };
-    }, []);
+  useEffect(() => {
+    if (modalVisible) {
+      Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.spring(panY, {
+          toValue: 0,
+          useNativeDriver: true,
+          damping: 50,
+          stiffness: 250,
+          mass: 1,
+        }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(panY, {
+          toValue: SCREEN_HEIGHT,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [modalVisible]);
 
-    const pulseValue = useRef(new Animated.Value(1)).current;
-    const swirlValue = useRef(new Animated.Value(0)).current;
-
-
-    // The Trigger Function
-    const handleIncrement = () => {
-        setCount(prev => prev + 1);
-
-        Animated.parallel([
-            Animated.sequence([
-                Animated.timing(pulseValue, { toValue: 1.1, duration: 50, useNativeDriver: true }),
-                Animated.spring(pulseValue, { toValue: 1, friction: 3, useNativeDriver: true }),
-            ]),
-            Animated.timing(swirlValue, {
-                toValue: 1,
-                duration: 800,
-                useNativeDriver: true,
-            })
-        ]).start(() => swirlValue.setValue(0));
-
-        // 2. Handle Haptics
-        if (isVibrateEnabled) {
-            ReactNativeHapticFeedback.trigger("impactLight", options);
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dy > 0) {
+          panY.setValue(gestureState.dy);
         }
-
-        // 3. Handle Sound
-        if (isSoundEnabled && clickSound) {
-            clickSound.stop(() => {
-                clickSound.play();
-            });
-        }
-    };
-
-    const panY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
-    const backdropOpacity = useRef(new Animated.Value(0)).current;
-    useEffect(() => {
-        if (modalVisible) {
-            Animated.parallel([
-                Animated.timing(backdropOpacity, {
-                    toValue: 1,
-                    duration: 300,
-                    useNativeDriver: true,
-                }),
-                Animated.spring(panY, {
-                    toValue: 0,
-                    useNativeDriver: true,
-                    damping: 50,      // Control bounciness
-                    stiffness: 250,    // Control speed
-                    mass: 1,
-                })
-            ]).start();
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dy > 120 || gestureState.vy > 0.5) {
+          setModalVisible(false);
         } else {
-            Animated.parallel([
-                Animated.timing(backdropOpacity, {
-                    toValue: 0,
-                    duration: 250,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(panY, {
-                    toValue: SCREEN_HEIGHT,
-                    duration: 250,
-                    useNativeDriver: true,
-                })
-            ]).start();
+          Animated.spring(panY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 5,
+          }).start();
         }
-    }, [modalVisible]);
+      },
+    })
+  ).current;
 
-    const panResponder = useRef(
-        PanResponder.create({
-            onStartShouldSetPanResponder: () => true,
-            onPanResponderMove: (_, gestureState) => {
-                if (gestureState.dy > 0) {
-                    panY.setValue(gestureState.dy);
-                }
-            },
-            onPanResponderRelease: (_, gestureState) => {
-                if (gestureState.dy > 120 || gestureState.vy > 0.5) {
-                    setModalVisible(false);
-                } else {
-                    Animated.spring(panY, {
-                        toValue: 0,
-                        useNativeDriver: true,
-                        bounciness: 5,
-                    }).start();
-                }
-            },
-        })
-    ).current;
+  // Goal Reached
+  const topNotifyY = useRef(new Animated.Value(-100)).current;
+  useEffect(() => {
+    const goal = parseInt(maxCount);
+    if (count > 0 && count === goal) {
+      triggerGoalReached();
+    }
+  }, [count, maxCount]);
 
+  const triggerGoalReached = () => {
+    const hapticOptions = { enableVibrateFallback: true, ignoreAndroidSystemSettings: false };
 
-    // Set Count reached logic
-    const topNotifyY = useRef(new Animated.Value(-100)).current;
-    useEffect(() => {
-        const goal = parseInt(maxCount);
-        if (count > 0 && count === goal) {
-            triggerGoalReached();
-        }
-    }, [count, maxCount]);
+    ReactNativeHapticFeedback.trigger('notificationSuccess', hapticOptions);
+    setTimeout(() => {
+      ReactNativeHapticFeedback.trigger('notificationSuccess', hapticOptions);
+    }, 400);
 
-    const triggerGoalReached = () => {
-        const options = { enableVibrateFallback: true, ignoreAndroidSystemSettings: false };
+    Animated.sequence([
+      Animated.timing(topNotifyY, {
+        toValue: 50,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+      Animated.delay(2000),
+      Animated.timing(topNotifyY, {
+        toValue: -100,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
 
-        // 1. Double Vibration Pulse
-        ReactNativeHapticFeedback.trigger("notificationSuccess", options);
-        setTimeout(() => {
-            ReactNativeHapticFeedback.trigger("notificationSuccess", options);
-        }, 400);
+  const bounceBall = () => {
+    scaleAnim.stopAnimation();
+    scaleAnim.setValue(1);
 
-        // 2. Slide Notification Down
-        Animated.sequence([
-            Animated.timing(topNotifyY, {
-                toValue: 50, // Distance from top
-                duration: 500,
-                useNativeDriver: true,
-            }),
-            Animated.delay(2000), // Show for 3 seconds
-            Animated.timing(topNotifyY, {
-                toValue: -100,
-                duration: 500,
-                useNativeDriver: true,
-            }),
-        ]).start();
-    };
-
-    const bounceBall = () => {
-        scaleAnim.stopAnimation(); // stop previous animation
-        scaleAnim.setValue(1);     // reset immediately
-
-        Animated.sequence([
-            Animated.timing(scaleAnim, {
-                toValue: 0.88,
-                duration: 60,
-                useNativeDriver: true,
-            }),
-            Animated.spring(scaleAnim, {
-                toValue: 1,
-                friction: 4,
-                tension: 120,
-                useNativeDriver: true,
-            }),
-        ]).start();
-    };
-
-
-
+    Animated.sequence([
+      Animated.timing(scaleAnim, {
+        toValue: 0.88,
+        duration: 60,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 4,
+        tension: 120,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
     return (
         <View className="flex-1 bg-[#121212] ">
-            {/*  Top Notification */}
-            <Animated.View
-                style={{
-                    transform: [{ translateY: topNotifyY }],
-                    position: "absolute",
-                    top: 20,
-                    left: "8%",
-                    right: "8%",
-                    zIndex: 9999,
-                }}
+        {/* Top Notification */}
+        <Animated.View
+          style={{
+            transform: [{ translateY: topNotifyY }],
+            position: "absolute",
+            top: 20,
+            left: "6%",
+            right: "6%",
+            zIndex: 9999,
+          }}
+        >
+          <View
+            className="rounded-[24px] px-5 py-4 flex-row items-center border"
+            style={{
+              backgroundColor: "#F2F7F4",
+              borderColor: "#CDE2D6",
+              shadowColor: "#0A291C",
+              shadowOpacity: 0.12,
+              shadowRadius: 16,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 8,
+            }}
+          >
+            {/* Premium Badge Container */}
+            <View
+              className="w-11 h-11 rounded-full items-center justify-center mr-3.5 border"
+              style={{
+                backgroundColor: "#E1EFE7",
+                borderColor: "#BDD9C8",
+              }}
             >
-                <View
-                    className="rounded-[30px] px-6 py-4 flex-row items-center justify-center"
-                    style={{
-                        backgroundColor: "rgba(52,168,83,0.95)",
-                        shadowColor: "#000",
-                        shadowOpacity: 0.25,
-                        shadowRadius: 12,
-                        shadowOffset: { width: 0, height: 6 },
-                        elevation: 12,
-                    }}
-                >
-                    {/* Icon */}
-                    <Text className="text-white text-xl mr-2">✨</Text>
+              <Text className="text-xl">✨</Text>
+            </View>
 
-                    <View className="items-center">
-                        {/* Arabic Title */}
-                        <Text className="text-white text-lg font-bold">
-                            ما شاء الله! تم بلوغ الهدف
-                        </Text>
+            {/* Text Stack */}
+            <View className="flex-1 items-start">
+              {/* Arabic Title */}
+              <Text className="text-[#0F3822] text-base font-bold tracking-wide">
+                ما شاء الله! تم بلوغ الهدف
+              </Text>
 
-                        {/* English Subtitle */}
-                        <Text className="text-white/90 text-sm mt-1">
-                            Goal Reached: {maxCount} 🎉
-                        </Text>
-                    </View>
-                </View>
-            </Animated.View>
-
+              {/* English Subtitle */}
+              <Text className="text-[#2D5E43] text-xs font-medium mt-0.5">
+                Goal Reached: <Text className="text-[#0F3822] font-extrabold">{maxCount}</Text> 🎉
+              </Text>
+            </View>
+          </View>
+        </Animated.View>
 
             {/* 1. FIXED BACKGROUND */}
             <LinearGradient
@@ -345,8 +371,8 @@ export default function CounterScreen() {
 
                     {/* Sound Toggle */}
                     <TouchableOpacity
-                        onPress={() => setIsSoundEnabled(!isSoundEnabled)}
-                        className={`w-10 h-10 items-center justify-center rounded-full ${isSoundEnabled ? 'bg-white/20' : 'bg-transparent'}`}
+                onPress={handleToggleSound}
+                className={`w-10 h-10 items-center justify-center rounded-full ${isSoundEnabled ? 'bg-white/20' : 'bg-transparent'}`}
                     >
                         <Icon
                             name={isSoundEnabled ? "volume-high" : "volume-off"}
@@ -357,14 +383,11 @@ export default function CounterScreen() {
                 </View>
             </View>
 
-
-
             <View className="bg-white flex-1 rounded-t-[40px] overflow-hidden">
                 <Pressable onPress={handleIncrement} className="flex-1">
                     <ImageBackground
                         source={bgImage}
                         resizeMode="cover"
-                        // Using dynamic padding based on screen size
                         className={`flex-1 w-full px-6 ${isSmallScreen ? 'pt-4 pb-4' : 'pt-6 pb-6'} justify-between`}
                         imageStyle={{ opacity: 1 }}
                     >
@@ -381,7 +404,7 @@ export default function CounterScreen() {
                                         className="text-black text-lg font-bold p-0 min-w-[50px]"
                                         keyboardType="numeric"
                                         value={maxCount}
-                                        onChangeText={setMaxCount}
+                                        onChangeText={handleMaxCountChange}
                                     />
                                 </View>
 
@@ -402,9 +425,9 @@ export default function CounterScreen() {
                                 className="bg-gray-50/50 rounded-2xl p-3.5 flex-row justify-between items-center border border-gray-100"
                             >
                                 <View className="flex-1 mr-3">
-                                    <Text className={`text-gray-800 font-medium ${isSmallScreen ? 'text-xl' : 'text-2xl'}`}>
+                                    <RNText className={`text-gray-800 font-medium ${isSmallScreen ? 'text-xl' : 'text-2xl'}`}>
                                         {selectedAdhkar.arabic}
-                                    </Text>
+                                    </RNText>
                                     <Text className="text-gray-800 text-xs font-medium mt-0.5">
                                         {selectedAdhkar.english}
                                     </Text>
@@ -419,9 +442,7 @@ export default function CounterScreen() {
                         </View>
 
                         {/* 2. MIDDLE INTERACTIVE COUNTER AREA */}
-                        {/* flex-1 distribution scales space dynamically between top controls and theme bar */}
                         <View className="flex-1 justify-center items-center my-2">
-                            {/* Dynamic text size scaling */}
                             <Text
                                 className="font-black text-gray-800 interpretation-none"
                                 style={{
@@ -433,7 +454,6 @@ export default function CounterScreen() {
                                 {count}
                             </Text>
 
-                            {/* Main Animated Counter Ball */}
                             <Pressable
                                 onPress={() => {
                                     bounceBall();
@@ -448,7 +468,6 @@ export default function CounterScreen() {
                                         justifyContent: "center",
                                     }}
                                 >
-                                    {/* Decreased sizes structurally to yield maximum container clearance */}
                                     <View
                                         style={{
                                             width: isSmallScreen ? 180 : 220,
@@ -487,7 +506,7 @@ export default function CounterScreen() {
                                     {themes.map((item, index) => (
                                         <TouchableOpacity
                                             key={index}
-                                            onPress={() => setSelectedTheme(item)}
+                                            onPress={() => handleSelectTheme(item)}
                                             style={{
                                                 borderColor: selectedTheme.id === item.id ? item.glow1 : 'transparent',
                                                 borderWidth: 2,
@@ -560,7 +579,7 @@ export default function CounterScreen() {
                                             : 'bg-gray-50 border-gray-100'
                                     }`}
                                 >
-                                    <Text className="text-right text-lg text-green-800 mb-1">{item.arabic}</Text>
+                                    <RNText className="text-right text-lg text-green-800 mb-1">{item.arabic}</RNText>
                                     <Text className="text-left text-gray-600 text-sm font-medium">{item.english}</Text>
                                 </TouchableOpacity>
                             ))}

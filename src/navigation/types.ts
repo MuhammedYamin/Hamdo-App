@@ -5,7 +5,6 @@ export type AuthStackParamList = {
     Otp: undefined;
 };
 
-// The Root Navigator needs to know if we are in Auth or Main
 export type RootStackParamList = {
     AuthFlow: undefined;
     MainTabs: undefined;
@@ -26,7 +25,8 @@ export type HomeStackParamList = {
     Counter: undefined;
     Calender:undefined;
     Quran: undefined;
-};
+    Kitab: undefined;
+  };
 
 export type ProfileStackParamList = {
     ProfileMain: undefined;
@@ -44,8 +44,8 @@ export type EmadrasaStackParamList = {
 export type QuranStackParamList = {
   QuranHome: undefined;
   QuranReader: {
-    mode: 'surah' | 'juz' | 'page'; // Explicitly tells the service what to query
-    targetId: number;               // The targeting DB structural database ID
+    mode: 'surah' | 'juz' | 'page';
+    targetId: number;
   };
   QuranSearch: undefined;
   AudioPlayer: {
@@ -53,3 +53,9 @@ export type QuranStackParamList = {
       reciter?: any;
     } | undefined;
 };
+
+export type KitabStackParamList = {
+  KitabHome: undefined;
+  KitabList: undefined;
+  KitabReader: undefined;
+}

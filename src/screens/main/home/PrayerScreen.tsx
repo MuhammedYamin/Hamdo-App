@@ -21,7 +21,6 @@ import Text from '../../../components/TextWrapper'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import RNPickerSelect from 'react-native-picker-select';
 
-// Engine Custom Hooks and Constants
 import { usePrayerEngine } from '../../../hooks/usePrayerEngine';
 import { JuristicMethod, CalculationMethod } from '../../../utils/storage';
 import { WORLD_TIMEZONES } from '../../../utils/timezones';
@@ -41,7 +40,6 @@ const PrayerScreen = () => {
     const [isTimetableVisible, setIsTimetableVisible] = useState(false);
     const locationInfo = getPrayerCoordinates();
 
-    //  Open Handler: Mount modal, wait a micro-frame, then slide from right
     const openSettings = () => {
         slideAnim.setValue(SCREEN_WIDTH);
         setIsSettingsVisible(true);
@@ -65,7 +63,6 @@ const PrayerScreen = () => {
         });
     };
 
-    //  Consume high-performance mathematical engine hook
     const {
         prayers,
         secondsRemaining,
@@ -122,7 +119,7 @@ const PrayerScreen = () => {
 
     interface ShareCardProps {
         shareRef: React.RefObject<any>;
-        locationName: string; // e.g., "Makkah", "Dubai", "Riyadh"
+        locationName: string;
         prayerTimes: {
             fajr: string;
             dhuhr: string;
@@ -140,7 +137,6 @@ const PrayerScreen = () => {
     });
 
 
-    // Safely look up prayer times regardless of whether your engine uses .id, .name, or .key
     const findPrayerTime = (identifier: string, fallback: string): string => {
         const found = prayers.find(p => {
             const prayerName = (p as any).id || (p as any).name || (p as any).key || '';
@@ -287,7 +283,7 @@ const PrayerScreen = () => {
 
                             {/* SETTINGS BUTTON */}
                             <TouchableOpacity
-                                onPress={openSettings} // <-- Change this from setting state manually
+                                onPress={openSettings}
                                 className="w-10 h-10 bg-white/20 rounded-full items-center justify-center"
                             >
                                 <Icon name="settings" size={20} color="white" />

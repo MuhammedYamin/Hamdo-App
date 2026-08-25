@@ -1,4 +1,4 @@
-import { storage } from '../utils/storage'; // Adjust path to your MMKV file
+import { storage } from '../utils/storage';
 import { Persister } from '@tanstack/react-query-persist-client';
 
 export const mmkvPersister: Persister = {
@@ -11,7 +11,6 @@ export const mmkvPersister: Persister = {
     return cache ? JSON.parse(cache) : undefined;
   },
   removeClient: async () => {
-    // You might need a delete method in your wrapper, 
-    storage.set('react-query-cache', ""); 
+    storage.set('react-query-cache', "");
   },
 };

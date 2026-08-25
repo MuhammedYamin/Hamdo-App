@@ -22,21 +22,21 @@ const OnboardingScreen = () => {
   </View>
 
       {/* 2. Content Section */}
-    <View 
+    <View
     className="absolute bottom-0 w-full bg-white rounded-t-[40px] px-8 pt-10 pb-12 items-center"
-    style={{ height: '40%' }} // Adjust this % to control how much it covers
+    style={{ height: '40%' }}
   >
     <Text className="text-gray-500 text-lg font-medium mb-2">
       Welcome to Hamdoo
     </Text>
-    
+
     <Text className="text-3xl font-bold text-center text-black leading-tight mb-8">
       Make your life look{"\n"}Amazing
     </Text>
 
         <View className="flex-1 justify-end w-full pb-10">
           {/* Get Started Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             activeOpacity={0.8}
             className="bg-[#00B761] w-full py-4 rounded-full items-center mb-6 shadow-lg"
             onPress={() => (navigation as any).navigate('Login')}

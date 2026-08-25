@@ -8,3 +8,9 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+# Prevent ProGuard from breaking native SQLite, Zip, and File System modules
+-keep class com.op.sqlite.** { *; }
+-keep class com.opengineering.sqlite.** { *; }
+-keep class com.rnziparchive.** { *; }
+-keep class com.rnfs.** { *; }
+-keep class com.drpogodin.reactnativefs.** { *; }

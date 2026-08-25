@@ -8,6 +8,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { LinearGradient } from 'react-native-linear-gradient';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { enableFreeze } from 'react-native-screens';
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import TrackPlayer, { State } from 'react-native-track-player';
 
@@ -18,6 +20,8 @@ import { quranDbService } from './src/services/quranDbService';
 import { setupTrackPlayer } from './src/services/audioService';
 import { AudioProvider } from "./src/context/AudioContext";
 import { navigateToAudioPlayer } from './src/utils/navigationService';
+
+enableFreeze(false);
 
 const Stack = createNativeStackNavigator();
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -57,6 +61,19 @@ function useNotificationNavigation() {
     return () => subscription.remove();
   }, []);
 }
+
+
+function GlobalContainer({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={[styles.rootContainer, { paddingBottom: insets.bottom }]}>
+      {children}
+    </View>
+  );
+}
+
+
 
 function AppContent({ isAuthenticated }: { isAuthenticated: boolean }) {
   useNotificationNavigation();
@@ -125,25 +142,33 @@ export default function App() {
   }
 
   return (
+    <SafeAreaProvider>
     <GestureHandlerRootView style={{ flex: 1 }}>
       <PersistQueryClientProvider
         client={queryClient}
         persistOptions={{ persister: mmkvPersister }}
       >
-        <AudioProvider>
-          <AppContent isAuthenticated={isAuthenticated} />
+          <AudioProvider>
+            <GlobalContainer>
+              <AppContent isAuthenticated={isAuthenticated} />
+            </GlobalContainer>
         </AudioProvider>
       </PersistQueryClientProvider>
-    </GestureHandlerRootView>
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  rootContainer: {
+      flex: 1,
+      backgroundColor: '#FFFFFF',
+    },
   gateContainer: {
     flex: 1,
     backgroundColor: '#121212',
     alignItems: 'center',
-    justify: 'space-between',
+    justifyContent: 'space-between',
     paddingVertical: 64,
   },
   centerBlock: {

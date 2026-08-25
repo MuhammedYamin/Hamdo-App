@@ -16,7 +16,7 @@ export const fetchReaderVerses = async (
         let params: any[] = [];
 
         const baseSelect = `
-        SELECT 
+        SELECT
                 id,
                 jozz,
                 sora AS surah_id,
@@ -42,8 +42,7 @@ export const fetchReaderVerses = async (
         }
 
        const result = await db.execute(query, params);
-        
-        // Extract raw data from items structure to standard array
+
       return (result?.rows || []) as unknown as ReaderAyah[];
     } catch (error) {
         console.error('[ReaderRepository Error]', error);

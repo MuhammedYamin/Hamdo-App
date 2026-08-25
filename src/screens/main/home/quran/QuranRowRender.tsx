@@ -105,7 +105,6 @@ export const SurahRow = React.memo(({ item, onPress }: { item: SurahItem; onPres
 });
 
 
-// MEMOIZED JUZ ROW WITH EXPANDABLE SURAH LIST & EASTERN ARABIC NUMERALS
 export const JuzRow = React.memo(({ item, onPress }: { item: JuzListItem; onPress: (id: number) => void }) => {
     const [isExpanded, setIsExpanded] = useState(false);
 
@@ -168,7 +167,7 @@ export const JuzRow = React.memo(({ item, onPress }: { item: JuzListItem; onPres
                     {hasMore && (
                         <TouchableOpacity
                             onPress={(e) => {
-                                e.stopPropagation(); // Prevents triggering row onPress navigation
+                                e.stopPropagation();
                                 setIsExpanded(!isExpanded);
                             }}
                             activeOpacity={0.6}
@@ -192,7 +191,6 @@ export const SavedRowItem: React.FC<SavedRowItemProps> = React.memo(({ item, onP
   const surahNum = item.surahId;
   const surahFontCode = `surah${String(surahNum).padStart(3, '0')}`;
 
-  // Formatted saved date (e.g. "Jul 29, 2026")
   const savedDate = new Date(item.timestamp).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -233,7 +231,7 @@ export const SavedRowItem: React.FC<SavedRowItemProps> = React.memo(({ item, onP
             <Text
               numberOfLines={1}
               style={{
-                fontFamily: 'surah_names', // Ensure this exact name is loaded via useFonts
+                fontFamily: 'surah_names',
                 fontSize: 32,
                 color: '#065f46',
                 textAlign: 'right',
@@ -332,7 +330,6 @@ export const SavedRowItem: React.FC<SavedRowItemProps> = React.memo(({ item, onP
 
 export const AudioRow = React.memo(({ item, onPress }: AudioRowProps) => {
     const surahNum = item.number;
-    // Format to match the ligature pattern (e.g., "surah001") for your custom font
     const surahFontCode = `surah${String(surahNum).padStart(3, '0')}`;
 
     return (
@@ -415,9 +412,9 @@ const styles = StyleSheet.create({
       paddingHorizontal: 8,
       overflow: 'visible',
       includeFontPadding: false,
-      minWidth: 80,             // Creates extra internal canvas room on both sides
-          textAlign: 'center',       // Moves the rendering origin away from x = 0
-          writingDirection: 'ltr',   // Prevents RTL layout from flipping side bearings
+      minWidth: 80,
+          textAlign: 'center',
+          writingDirection: 'ltr',
     },
     ayahCount: {
         color: '#9CA3AF',

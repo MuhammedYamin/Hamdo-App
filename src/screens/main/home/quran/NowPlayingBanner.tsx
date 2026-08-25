@@ -86,12 +86,16 @@ export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = React.memo(({
   const translateY = useRef(new Animated.Value(-80)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
-  const [activeSurah, setActiveSurah] = useState(currentlyPlayingSurah);
-  const [shouldRender, setShouldRender] = useState(Boolean(currentlyPlayingSurah));
+  // Prioritize activeTrack metadata over context for instant UI synchronization
+  const effectiveSurah = (activeTrack?.surah as typeof currentlyPlayingSurah) || currentlyPlayingSurah;
+  const effectiveReciter = (activeTrack?.reciter as typeof selectedReciter) || selectedReciter;
+
+  const [activeSurah, setActiveSurah] = useState(effectiveSurah);
+  const [shouldRender, setShouldRender] = useState(Boolean(effectiveSurah));
 
   useEffect(() => {
-    if (currentlyPlayingSurah) {
-      setActiveSurah(currentlyPlayingSurah);
+    if (effectiveSurah) {
+      setActiveSurah(effectiveSurah);
       setShouldRender(true);
 
       Animated.parallel([
@@ -122,7 +126,7 @@ export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = React.memo(({
         setShouldRender(false);
       });
     }
-  }, [currentlyPlayingSurah, shouldRender, opacity, translateY]);
+  }, [effectiveSurah, shouldRender, opacity, translateY]);
 
   const togglePlayPause = useCallback(async () => {
     triggerHaptic?.();
@@ -141,23 +145,18 @@ export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = React.memo(({
 
   // Precise resolver for Reciter name based on your Reciter interface
   const getReciterDisplayName = (): string => {
-    // 1. Direct match from AudioContext Reciter object
-    if (selectedReciter && typeof selectedReciter === 'object' && selectedReciter.name) {
-      return selectedReciter.name;
-    }
+      if (activeTrack?.artist) {
+        return activeTrack.artist;
+      }
+      if (effectiveReciter && typeof effectiveReciter === 'object' && effectiveReciter.name) {
+        return effectiveReciter.name;
+      }
+      if (typeof effectiveReciter === 'string') {
+        return effectiveReciter;
+      }
+      return 'Reciter';
+    };
 
-    // 2. Active Track metadata fallback
-    if (activeTrack?.artist) {
-      return activeTrack.artist;
-    }
-
-    // 3. String fallback
-    if (typeof selectedReciter === 'string') {
-      return selectedReciter;
-    }
-
-    return 'Qari / Reciter';
-  };
 
   if (!shouldRender || !activeSurah) return null;
 

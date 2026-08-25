@@ -65,10 +65,8 @@ type HomeScreenNavigationProp = NativeStackNavigationProp<
   'ProfileMain'
 >;
 
-// Define the colors for clarity
-const PREMIUM_GOLD = ['#FFD700', '#FFA500', '#FF8C00']; // Gold -> Orange -> Deep Orange
-const GOLD_GLOW = '#FFD700'; // Pure Gold for the glow
-
+const PREMIUM_GOLD = ['#FFD700', '#FFA500', '#FF8C00'];
+const GOLD_GLOW = '#FFD700';
 
 
 // --- Main Component ---
@@ -80,48 +78,43 @@ const ProfileScreen: React.FC = () => {
 
 
   // 1. SET UP SHARED VALUES
-  const glowOpacity = useSharedValue(0.2); // Start with subtle glow
-  const textScale = useSharedValue(1);     // Text starts normal size
-  const shimmerPosition = useSharedValue(0); // For a moving reflection effect
+  const glowOpacity = useSharedValue(0.2);
+  const textScale = useSharedValue(1);
+  const shimmerPosition = useSharedValue(0);
 
   // 2. DEFINE ANIMATIONS ON MOUNT
   useEffect(() => {
-    // Pulse the outer glow
     glowOpacity.value = withRepeat(
       withSequence(
-        withTiming(0.6, { duration: 1500 }), // Glow gets stronger
-        withTiming(0.2, { duration: 1500 })  // Glow fades back
+        withTiming(0.6, { duration: 1500 }),
+        withTiming(0.2, { duration: 1500 })
       ),
-      -1, // Loop indefinitely
-      true // Reverse direction
+      -1,
+      true
     );
 
-    // Subtle heart-beat scale on the main text
     textScale.value = withRepeat(
       withSequence(
-        withTiming(1.03, { duration: 1000 }), // Scales up slightly
-        withTiming(1, { duration: 1000 })      // Scales back down
+        withTiming(1.03, { duration: 1000 }),
+        withTiming(1, { duration: 1000 })
       ),
       -1,
       true
     );
   }, []);
 
-  // 3. MAP SHARED VALUES TO STYLES
   const animatedGlowStyle = useAnimatedStyle(() => ({
     opacity: glowOpacity.value,
-    filter: `blur(25px)`, // Note: Blur works on iOS/Web
+    filter: `blur(25px)`,
   }));
 
   const animatedTextStyle = useAnimatedStyle(() => ({
     transform: [{ scale: textScale.value }],
-    // Optional: add subtle text shadow for extra "glow"
     textShadowColor: 'rgba(255, 215, 0, 0.4)',
     textShadowRadius: 8,
   }));
 
   const handleLogout = () => {
-    // Your logout logic here (e.g., auth().signOut())
     console.log("User logged out");
     setIsLogoutVisible(false);
   };
@@ -136,7 +129,7 @@ const ProfileScreen: React.FC = () => {
       <SafeAreaView className="flex-1 bg-slate-50">
         <ScrollView showsVerticalScrollIndicator={false}
           contentContainerStyle={{
-            paddingBottom: insets.bottom + 50 // Dynamic padding based on device + TabBar height
+            paddingBottom: insets.bottom + 50
           }}
         >
 
@@ -186,7 +179,7 @@ const ProfileScreen: React.FC = () => {
           {/* CONTENT SECTION */}
           <View className="px-6 -mt-8">
 
-            {/* 2. THE MAIN BANNER */}
+            {/* THE MAIN BANNER */}
             <TouchableOpacity
               activeOpacity={1}
               className="w-full relative items-center justify-center p-[3px] my-5"
@@ -207,11 +200,9 @@ const ProfileScreen: React.FC = () => {
                 <ImageBackground
                   source={BannerImage}
                   resizeMode="cover"
-                  // M-[2px] creates the sharp gold border effect
                   className="p-7 flex-row justify-between items-center m-[2px] rounded-[34px] overflow-hidden"
-          
+
                >
-                  {/* Overlay to darken image background */}
                   <View className="absolute inset-0 " />
 
                   {/* THE GOLDEN TEXT */}
@@ -262,13 +253,6 @@ const ProfileScreen: React.FC = () => {
               />
             </View>
 
-            {/* SECTION: MARKETPLACE */}
-            {/* <SectionTitle title="Marketplace" />
-            <View className="bg-white rounded-3xl p-2 shadow-sm mb-6 border border-slate-100">
-              <MenuTile icon={ShoppingBag} title="My Orders" />
-              <MenuTile icon={CreditCard} title="Payment Methods" isLast />
-            </View> */}
-
             {/* LOGOUT */}
             <TouchableOpacity
               onPress={() => setIsLogoutVisible(true)}
@@ -291,7 +275,7 @@ const ProfileScreen: React.FC = () => {
                 {/* Modal Card */}
                 <Pressable
                   className="w-full bg-white rounded-[40px] p-8 border border-white/10 shadow-2xl"
-                  onPress={(e) => e.stopPropagation()} // Prevent closing when tapping card
+                  onPress={(e) => e.stopPropagation()}
                 >
                   {/* Icon Header */}
                   <View className="items-center mb-6">
@@ -350,7 +334,6 @@ const ProfileScreen: React.FC = () => {
   );
 };
 
-// --- Sub-components (Typed) ---
 
 const StatItem: React.FC<StatItemProps> = ({ label, value }) => (
   <View className="flex-1 items-center">

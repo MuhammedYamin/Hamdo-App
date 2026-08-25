@@ -54,12 +54,11 @@ export default function QuickAccessFrame({
                     <Text
                         numberOfLines={1}
                         style={{
-                            fontFamily: "surah_names", // Ensure exact font name loaded in App.tsx / _layout.tsx
-                            fontSize: 42,
+                            fontFamily: "surah_names",
+                            fontSize: 50,
                             color: "#065f46",
                             textAlign: "center",
                             includeFontPadding: false,
-                            // Enables OpenType ligatures on iOS and Android
                             fontVariant: ["common-ligatures", "discretionary-ligatures"],
                         }}
                     >

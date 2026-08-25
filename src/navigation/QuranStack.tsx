@@ -22,8 +22,8 @@ export default function QuranStack() {
       <Stack.Screen name="AudioPlayer" component={AudioPlayerScreen}
       options={{
           headerShown: false,
-          presentation: 'fullScreenModal', // Makes it slide up from bottom
-          animation: 'slide_from_bottom',  // Explicitly forces bottom-to-top slide
+          presentation: 'fullScreenModal',
+          animation: 'slide_from_bottom',
         }}
       />
     </Stack.Navigator>

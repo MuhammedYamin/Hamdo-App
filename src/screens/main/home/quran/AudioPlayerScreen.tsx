@@ -35,6 +35,7 @@ import {
   saveSelectedReciterId,
 } from '../../../../utils/storage';
 import { isNetworkConnected, showOfflineToast } from '../../../../utils/network';
+import { useAudioContext } from '../../../../context/AudioContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -105,6 +106,8 @@ export const AudioPlayerScreen = () => {
     currentSurah.number,
     selectedReciter.serverUrl
   );
+
+  const { setCurrentlyPlayingSurah, setSelectedReciter: setContextReciter } = useAudioContext();
 
   const surahFontCode = `surah${String(currentSurah.number).padStart(3, '0')}`;
   const cardSize = SCREEN_WIDTH - 64;
@@ -288,6 +291,11 @@ export const AudioPlayerScreen = () => {
         reciter: selectedReciter,
       });
 
+      setCurrentlyPlayingSurah(currentSurah);
+            if (setContextReciter) {
+              setContextReciter(selectedReciter);
+            }
+
       await TrackPlayer.play();
     } catch (error) {
       console.warn('[AUDIO ERROR] Failed to load or play track:', error);
@@ -301,7 +309,7 @@ export const AudioPlayerScreen = () => {
       setIsLoadingTrack(false);
       isChangingTrackRef.current = false;
     }
-  }, [currentSurah, selectedReciter, currentAudioUrl, fallbackToDefaultReciter]);
+  }, [currentSurah, selectedReciter, currentAudioUrl, fallbackToDefaultReciter, setContextReciter, setCurrentlyPlayingSurah]);
 
   useEffect(() => {
     loadAndPlaySurah();
@@ -417,7 +425,7 @@ export const AudioPlayerScreen = () => {
 
   return (
     <SafeAreaView
-      className="flex-1 bg-emerald-50/60 justify-between"
+      className="flex-1 bg-white justify-between"
       edges={['top', 'left', 'right', 'bottom']}
     >
       <StatusBar barStyle="dark-content" />

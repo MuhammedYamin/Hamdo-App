@@ -252,21 +252,17 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleCloseModal}>
       <View className="flex-1 justify-end">
-        {/* Backdrop: Pressable overlay behind the modal card to close on outside tap */}
         <Pressable
           style={StyleSheet.absoluteFillObject}
           className="bg-black/50"
           onPress={handleCloseModal}
         />
 
-        {/* Modal Content Box: Plain <View> so finger touches flow directly to ScrollView */}
         <View className={`rounded-t-3xl border-t px-5 pt-4 pb-6 ${bgContainer}`}>
-          {/* Top Handle Bar */}
           <View className="items-center mb-2">
             <View className={`w-10 h-1 rounded-full ${isDark ? 'bg-slate-700' : 'bg-gray-300'}`} />
           </View>
 
-          {/* Header Bar */}
           <View className="flex-row items-center justify-between mb-3 px-1">
             <TouchableOpacity onPress={handleCloseModal} className="p-1">
               <MaterialCommunityIcons name="close" size={24} color={iconColor} />
@@ -291,7 +287,6 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
             </View>
           </View>
 
-          {/* Scrollable Ayah Box */}
           <View className={`mb-5 mx-1 rounded-2xl border px-3 py-2 h-36 ${textCardBg}`}>
             <ScrollView
               nestedScrollEnabled={true}
@@ -317,7 +312,6 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
             </ScrollView>
           </View>
 
-          {/* Player Controls */}
           <View className="flex-row items-center justify-between px-2">
             <View className="items-center justify-center">
               <Text

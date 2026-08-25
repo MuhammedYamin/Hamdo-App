@@ -662,11 +662,9 @@ export const EnhancedQuranFooter = ({
 
 
 // Main QuranReaderScreen component
-// STABLE CONSTANTS (Prevents unnecessary re-renders)
 const EMPTY_VERSES: ReaderAyah[] = [];
 
 
-// In-Memory Page Cache
 
 export default function QuranReaderScreen({ route, navigation }: ReaderRouteParams) {
   const systemColorScheme = useColorScheme();

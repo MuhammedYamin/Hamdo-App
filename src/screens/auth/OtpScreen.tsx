@@ -26,7 +26,7 @@ const OtpScreen = () => {
     const navigation = useNavigation<OtpScreenNavigationProp>();
   const [otp, setOtp] = useState(['', '', '', '']);
   const [timer, setTimer] = useState(59);
-  
+
   // Refs to handle auto-focus between inputs
   const inputRefs = [useRef<TextInput>(null), useRef<TextInput>(null), useRef<TextInput>(null), useRef<TextInput>(null)];
 
@@ -43,14 +43,12 @@ const OtpScreen = () => {
     newOtp[index] = value;
     setOtp(newOtp);
 
-    // Auto-focus next input if value is entered
     if (value.length !== 0 && index < 3) {
       inputRefs[index + 1].current?.focus();
     }
   };
 
   const handleKeyPress = (e: any, index: number) => {
-    // Auto-focus previous input on backspace
     if (e.nativeEvent.key === 'Backspace' && otp[index] === '' && index > 0) {
       inputRefs[index - 1].current?.focus();
     }
@@ -59,7 +57,7 @@ const OtpScreen = () => {
   return (
     <View className="flex-1 bg-white">
       <KeyboardAwareScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        
+
         {/* 1. Header Background */}
         <View className="h-[200px] w-full">
           <ImageBackground
@@ -71,9 +69,9 @@ const OtpScreen = () => {
 
         {/* 2. Content Card */}
         <View className="flex-1 bg-white -mt-12 rounded-t-[40px] px-8 pt-8 pb-10 items-center">
-          
+
           {/* Back Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={() => navigation.goBack()}
             className="flex-row items-center self-start mb-6"
           >

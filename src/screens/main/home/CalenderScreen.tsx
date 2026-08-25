@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Icon from 'react-native-vector-icons/Feather';
 import Text from '../../../components/TextWrapper';
 import { getHijriCalendar } from '../../../services/calenderApi';
-import { getHijriOffset, saveHijriOffset } from '../../../utils/storage'; // Added saveHijriOffset
+import { getHijriOffset, saveHijriOffset } from '../../../utils/storage';
 import CalendarSkeleton from './CalenderSkeleton';
 
 
@@ -17,7 +17,7 @@ interface HijriEvent {
     day: number;
     title: string;
     type: 'celebration' | 'historical' | 'observance' | string;
-    hDay?: number; // Added for the UI display calculation
+    hDay?: number;
     monthName?: string;
 }
 
@@ -28,11 +28,9 @@ const CalenderScreen = () => {
     // Navigation & lifecycle hooks
     const navigation = useNavigation();
     const isFocused = useIsFocused();
-    const queryClient = useQueryClient(); // React Query client for cache control
+    const queryClient = useQueryClient();
 
-    // STATE MANAGEMENT
 
-    // Currently viewed Gregorian month
     const [viewDate, setViewDate] = useState(new Date());
 
     // Hijri offset (persisted in MMKV)
@@ -45,7 +43,6 @@ const CalenderScreen = () => {
     // Controls visibility of offset adjustment modal
     const [isOffsetModalVisible, setIsOffsetModalVisible] = useState(false);
 
-    // EFFECTS
 
     // Sync offset from storage whenever screen comes into focus
     useEffect(() => {
@@ -54,17 +51,15 @@ const CalenderScreen = () => {
         }
     }, [isFocused]);
 
-    // DATA FETCHING - MONTH VIEW
 
     const { data, isLoading, isError, isFetching, refetch } = useQuery({
         queryKey: ['hijri-calendar', viewDate.getMonth() + 1, viewDate.getFullYear(), currentOffset],
         queryFn: () => getHijriCalendar(viewDate.getMonth() + 1, viewDate.getFullYear(), 12.97, 77.59),
-        // staleTime & gcTime are already set globally in App.tsx!
     });
 
     // Derive today's data from the main grid data
     const { data: globalTodayData } = useQuery({
-        queryKey: ['hijri-today', currentOffset], // Only changes when offset changes
+        queryKey: ['hijri-today', currentOffset],
         queryFn: () => getHijriCalendar(
             new Date().getMonth() + 1,
             new Date().getFullYear(),
@@ -78,7 +73,6 @@ const CalenderScreen = () => {
     const changeMonth = (direction: 'prev' | 'next') => {
         const newDate = new Date(viewDate);
 
-        // Increment or decrement month based on direction
         newDate.setMonth(
             viewDate.getMonth() + (direction === 'next' ? 1 : -1)
         );
@@ -90,8 +84,7 @@ const CalenderScreen = () => {
 
     const updateOffset = (val: number) => {
         setCurrentOffset((prev) => {
-            const newOffset = prev + val; // Adjust offset
-
+            const newOffset = prev + val;
             // Persist updated offset
             saveHijriOffset(newOffset);
 
@@ -105,18 +98,14 @@ const CalenderScreen = () => {
 
     // UTILITIES
 
-    // Check if a given date string matches today's date
     const isToday = (dateStr: string) => {
         const today = new Date().toISOString().split('T')[0];
         return dateStr === today;
     };
 
-    // DERIVED STATE - TODAY HIJRI DATE
 
     const todayHijriString = useMemo(() => {
         const todayStr = new Date().toISOString().split('T')[0];
-
-        // Search specifically in the globalTodayData which always contains this month
         const match = globalTodayData?.find((item: any) => item.date === todayStr);
 
         if (match) {
@@ -148,14 +137,12 @@ const CalenderScreen = () => {
     }, [globalTodayData, currentOffset]);
 
     // DERIVED STATE - MONTH TITLE
-
     const displayMonthTitle = useMemo(() => {
         if (!data || data.length === 0) return "Loading...";
 
         const firstMonth = data[0].m;
         const lastMonth = data[data.length - 1].m;
 
-        // Show single or combined Hijri month label
         return firstMonth === lastMonth
             ? firstMonth
             : `${firstMonth} / ${lastMonth}`;
@@ -170,13 +157,12 @@ const CalenderScreen = () => {
         if (!data || data.length === 0) return [];
 
         // Normalize incoming string to uppercase to avoid case mismatches
-        const firstDayWeekday = data[0].weekday.toUpperCase(); // e.g., "SATURDAY"
+        const firstDayWeekday = data[0].weekday.toUpperCase();
 
         const index = weekDays.findIndex((d) =>
-            firstDayWeekday.startsWith(d) // "SATURDAY" starts with "SAT" -> index 6
+            firstDayWeekday.startsWith(d)
         );
 
-        // If no match found (-1), default safely to 0 padding slots
         const safeIndex = index === -1 ? 0 : index;
 
         return Array.from({ length: safeIndex }, (_, i) => i);
@@ -187,7 +173,6 @@ const CalenderScreen = () => {
     const currentMonthEvents = useMemo(() => {
         if (!data || !Array.isArray(data)) return [];
 
-        // 2. Explicitly type the array as HijriEvent[]
         const eventsList: HijriEvent[] = [];
 
         data.forEach((day: any) => {
@@ -195,7 +180,6 @@ const CalenderScreen = () => {
                 day.events.forEach((event: HijriEvent) => {
                     eventsList.push({
                         ...event,
-                        // Apply the moon offset adjustment for the UI
                         hDay: Number(day.h) + (Number(currentOffset) || 0),
                         monthName: day.m
                     });
@@ -214,11 +198,11 @@ const CalenderScreen = () => {
             if (day.events && day.events.length > 0) {
                 const type = day.events[0].type;
                 if (type === 'celebration') {
-                    map[day.h] = { bg: '#FFFBEB', text: '#B45309', border: '#FEF3C7' }; // Amber
+                    map[day.h] = { bg: '#FFFBEB', text: '#B45309', border: '#FEF3C7' };
                 } else if (type === 'historical') {
-                    map[day.h] = { bg: '#EFF6FF', text: '#1D4ED8', border: '#DBEAFE' }; // Blue
+                    map[day.h] = { bg: '#EFF6FF', text: '#1D4ED8', border: '#DBEAFE' };
                 } else {
-                    map[day.h] = { bg: '#ECFDF5', text: '#065F46', border: '#D1FAE5' }; // Green
+                    map[day.h] = { bg: '#ECFDF5', text: '#065F46', border: '#D1FAE5' };
                 }
             }
         });
@@ -266,7 +250,6 @@ const CalenderScreen = () => {
             </View>
 
             {/* Calendar White Sheet */}
-            {/* Added overflow-hidden to prevent layout bleeding on long phone panels */}
             <View className="flex-1 bg-[#F8FAFC] rounded-t-[45px] shadow-2xl mt-2 px-6 pt-5 overflow-hidden">
 
                 {/* SECTION 1: STATIC CALENDAR GRID */}
@@ -321,7 +304,6 @@ const CalenderScreen = () => {
                         ) : (
                             <Animated.View key={displayMonthTitle} entering={FadeIn.duration(400)}>
                                 <View className="flex-row flex-wrap">
-                                    {/* Switched grid boxes to aspect-[1.15] to compress container height slightly */}
                                     {paddingSlots.map((_, idx) => (
                                         <View key={`pad-${idx}`} className="w-[14.28%] aspect-[1.15]" />
                                     ))}

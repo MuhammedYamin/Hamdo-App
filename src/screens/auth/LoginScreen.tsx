@@ -36,7 +36,6 @@ const LoginScreen = ( ) => {
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{ flexGrow: 1 }}
                 >
-                    {/* 1. Background Image - Now part of scroll flow */}
                     <View className="h-[400px] w-full">
                         <ImageBackground
                             source={require('../../../assets/images/texture.webp')}
@@ -44,19 +43,15 @@ const LoginScreen = ( ) => {
                             resizeMode="cover"
                         />
 
-                        {/* 2. Header Text - Positioned over the image */}
                         <SafeAreaView className="absolute top-36 left-10">
                             <Text className="text-white text-6xl font-extrabold mb-1">Hello!</Text>
                             <Text className="text-white text-6xl font-medium"> السلام عليكم</Text>
                         </SafeAreaView>
                     </View>
 
-                    {/* 3. Content Card - Pulled up slightly with negative margin to keep the "overlap" design */}
                     <View
                         className="flex-1 bg-white -mt-10 rounded-t-[40px] px-8 pt-12 pb-12"
-                    // Logic: "flex-1" ensures it fills the remaining screen height
                     >
-                        {/* Login Title REMOVED as requested */}
 
                         {/* Google Login Button */}
                         <TouchableOpacity
@@ -72,7 +67,6 @@ const LoginScreen = ( ) => {
                             </Text>
                         </TouchableOpacity>
 
-                        {/* 'or' Separator */}
                         <View className="items-center mb-8">
                             <Text className="text-base font-medium" style={{ color: TEXT_LIGHT_GRAY }}>
                                 or
@@ -129,7 +123,6 @@ const LoginScreen = ( ) => {
                             </Text>
                         </TouchableOpacity>
 
-                        {/* Push content to bottom */}
                         <View className="flex-1" />
 
                         {/* Green Login Button */}

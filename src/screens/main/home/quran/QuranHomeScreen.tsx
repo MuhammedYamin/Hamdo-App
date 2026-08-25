@@ -36,7 +36,7 @@ const QURAN_HEADER_ICON = require("../../../../../assets/images/icons/quran-kare
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window");
 const TAB_CONTAINER_WIDTH = SCREEN_WIDTH - 48;
-const TAB_WIDTH = TAB_CONTAINER_WIDTH / 4; // Use this everywhere
+const TAB_WIDTH = TAB_CONTAINER_WIDTH / 4;
 type TabType = "Surah" | "Juz" | "Audio" | "Saved";
 
 const PLACEHOLDERS: Record<TabType, string> = {
@@ -76,7 +76,6 @@ const getQuickAccessList = () => {
 export default function QuranHomeScreen() {
   const navigation = useNavigation<any>();
   const { setCurrentlyPlayingSurah, selectedReciter } = useAudioContext();
-
   // --- Local UI States ---
   const [isReady, setIsReady] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("Surah");
@@ -97,7 +96,7 @@ export default function QuranHomeScreen() {
   const tabScaleX = useRef(new Animated.Value(1)).current;
 
   const [containerWidth, setContainerWidth] = useState(0);
-  const tabWidth = containerWidth > 0 ? (containerWidth - 8) / TABS.length : 0; // 8 = left padding (4) + right padding (4)
+  const tabWidth = containerWidth > 0 ? (containerWidth - 8) / TABS.length : 0;
 
   // Deferred initial render to keep navigation transition smooth
   useEffect(() => {
@@ -122,7 +121,7 @@ export default function QuranHomeScreen() {
     });
   }, []);
 
-  // --- Animated Indicator Controller ---
+
   useEffect(() => {
     if (tabWidth === 0) return;
 
@@ -155,7 +154,6 @@ export default function QuranHomeScreen() {
       ]),
     ]).start();
   }, [activeTab, tabWidth, tabPositionX, tabScaleX]);
-  // --- Memoized Search Filters ---
   const filteredSurahs = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return SURAH_LIST;
@@ -183,18 +181,12 @@ export default function QuranHomeScreen() {
     return savedBookmarks.filter((bookmark) => {
       const surahNameEn = bookmark.surahNameEn?.toLowerCase() || "";
       const surahNameAr = bookmark.surahNameAr?.toLowerCase() || "";
-      const verseText = bookmark.verseText?.toLowerCase() || "";
       const pageNum = bookmark.pageNumber?.toString() || "";
-      const surahNum = bookmark.surahNumber?.toString() || "";
-      const verseNum = bookmark.verseNumber?.toString() || "";
 
       return (
         surahNameEn.includes(query) ||
         surahNameAr.includes(query) ||
-        verseText.includes(query) ||
-        pageNum === query ||
-        surahNum === query ||
-        verseNum === query
+        pageNum === query
       );
     });
   }, [searchQuery, savedBookmarks]);
@@ -245,7 +237,7 @@ export default function QuranHomeScreen() {
   }, [navigation, triggerHaptic]);
 
   // --- Tab Switch & Pager Logic ---
-  // 1. Updated Tab Switch Handler
+  //  Updated Tab Switch Handler
   const handleTabSwitch = useCallback((tab: TabType) => {
     if (activeTab === tab) return;
 
@@ -260,7 +252,7 @@ export default function QuranHomeScreen() {
     });
   }, [activeTab, triggerHaptic]);
 
-  // 2. Updated Scroll Listener
+  // Updated Scroll Listener
   const handleScrollUpdate = useCallback((e: any) => {
     // ONLY sync activeTab if the user is physically dragging/swiping the screen
     if (!isUserDragging.current) return;
@@ -322,7 +314,9 @@ export default function QuranHomeScreen() {
           <TouchableOpacity
             onPress={() => {
               triggerHaptic();
-              navigation.goBack();
+              requestAnimationFrame(() => {
+                    navigation.goBack();
+                  });
             }}
             className="w-10 h-10 bg-white/20 rounded-full items-center justify-center border border-white/10"
           >

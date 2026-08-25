@@ -20,7 +20,6 @@ type RegisterScreenNavigationProp = NativeStackNavigationProp<
   'Register'
 >;
 
-// Styling Constants (Matching your design)
 const THEME_GREEN = '#00B761';
 const BORDER_COLOR = '#E5E5E5';
 const TEXT_LIGHT_GRAY = '#9CA3AF';
@@ -40,7 +39,7 @@ const RegisterScreen = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1 }}
       >
-        {/* 1. Header Background (Dark Texture) */}
+        {/* 1. Header Background  */}
         <View className="h-[200px] w-full">
           <ImageBackground
             source={require('../../../assets/images/texture.webp')}
@@ -54,7 +53,7 @@ const RegisterScreen = () => {
           className="flex-1 bg-white -mt-12 rounded-t-[40px] px-8 pt-8 pb-10"
         >
           {/* Back to Login Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={() => navigation.goBack()}
             className="flex-row items-center mb-6"
           >
@@ -71,7 +70,7 @@ const RegisterScreen = () => {
 
           {/* Form Inputs Container */}
           <View className="space-y-4">
-            
+
             {/* Name Input */}
             <View className="flex-row items-center border rounded-full px-5 py-3 mb-4" style={{ borderColor: BORDER_COLOR }}>
               <Feather name="user" size={18} color={TEXT_LIGHT_GRAY} />
