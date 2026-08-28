@@ -4,7 +4,6 @@ import { KitabStackParamList } from './types';
 
 import KitabHomeScreen from '../screens/main/home/kitab/KitabHomeScreen';
 import { KitabReaderScreen } from '../screens/main/home/kitab/KitabReaderScreen';
-import KitabListScreen from '../screens/main/home/kitab/KitabListScreen';
 
 
 const Stack = createNativeStackNavigator<KitabStackParamList>();
@@ -18,7 +17,6 @@ export default function KitabStack() {
       }}
     >
       <Stack.Screen name="KitabHome" component={KitabHomeScreen} />
-      <Stack.Screen name= "KitabList" component={KitabListScreen} />
        <Stack.Screen name="KitabReader" component={KitabReaderScreen} />
     </Stack.Navigator>
   );

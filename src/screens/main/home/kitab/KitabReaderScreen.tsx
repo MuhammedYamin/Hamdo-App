@@ -1,37 +1,86 @@
-import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import React, { useMemo, useState, useCallback, useRef, useEffect } from 'react';
+import { View, TouchableOpacity, Animated, Platform, Modal, Pressable, useColorScheme, StatusBar, FlatList, ScrollView, BackHandler } from 'react-native';
+import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+import { WebView } from 'react-native-webview';
+import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Text from '../../../../components/TextWrapper';
+import Slider from '@react-native-community/slider';
 
 import dataset from '../../../../data/dataset.json';
+
+const fontCss = Platform.select({
+  android: `
+    @font-face {
+      font-family: 'TestMalaFont';
+      src: url('fonts/arabic-reg.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'MalaSpecificFont';
+      src: url('fonts/Sakkal.ttf') format('truetype'); /* Replace arabic-mala.ttf with your actual mala font file name */
+      font-weight: normal;
+      font-style: normal;
+    }
+  `,
+  ios: `
+    @font-face {
+      font-family: 'TestMalaFont';
+      src: url('arabic-reg.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'MalaSpecificFont';
+      src: url('arabic-mala.ttf') format('truetype'); /* Replace arabic-mala.ttf with your actual mala font file name */
+      font-weight: normal;
+      font-style: normal;
+    }
+  `,
+});
+
+
 
 export const KitabReaderScreen = () => {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
+  const systemColorScheme = useColorScheme();
+const webViewRef = useRef<WebView>(null);
 
   const [fontSize, setFontSize] = useState<number>(24);
-  const [isBookmarked, setIsBookmarked] = useState<boolean>(false);
 
   const routeParams = route.params || {};
   const kitabId = routeParams.kitabId || routeParams.itemId;
-  const pageTitle = routeParams.title || 'Kitab Reader';
 
-  useEffect(() => {
-    console.log('====================================');
-    console.log('[KITAB_READER]  Received routeParams:', JSON.stringify(routeParams));
-    console.log('[KITAB_READER] Extracted kitabId:', kitabId);
-    console.log('[KITAB_READER]  Dataset Type:', Array.isArray(dataset) ? 'Array' : typeof dataset);
-    console.log('[KITAB_READER] Dataset Keys:', Object.keys(dataset || {}));
-    console.log('====================================');
-  }, [routeParams, kitabId]);
+  const fontScale = useMemo(() => (fontSize / 20).toFixed(2), [fontSize]);
+  const [counterValue, setCounterValue] = useState<number>(0);
+  const insets = useSafeAreaInsets();
+
+  // Animated values and visibility states
+  const uiOpacity = useRef(new Animated.Value(1)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const [isUiVisible, setIsUiVisible] = useState(true);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  const [scrollSpeed, setScrollSpeed] = useState<number>(0); // Default Off
+  const [isUserInteracting, setIsUserInteracting] = useState<boolean>(false);
+const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
+
+  const scrollViewRef = useRef<ScrollView | FlatList>(null);
+  const scrollOffsetRef = useRef<number>(0);
+  const resumeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const HEADER_HEIGHT = 55;
+  const [theme, setTheme] = useState('system');
+  const THEME_OPTIONS = [
+    { label: 'Light', value: 'light' },
+    { label: 'Dark', value: 'dark' },
+    { label: 'System Default', value: 'system' },
+  ];
+  const activeTheme = theme === 'system' ? (systemColorScheme || 'light') : theme;
+  const isDark = activeTheme === 'dark';
 
   const triggerHaptic = useCallback(() => {
     ReactNativeHapticFeedback.trigger('impactLight', {
@@ -40,265 +89,936 @@ export const KitabReaderScreen = () => {
     });
   }, []);
 
+
+    useEffect(() => {
+      if (webViewRef.current) {
+        const payload = JSON.stringify({ type: 'SET_SCROLL_SPEED', speed: scrollSpeed });
+
+        webViewRef.current.injectJavaScript(`
+          window.postMessage(${JSON.stringify(payload)}, '*');
+          true;
+        `);
+      }
+    }, [scrollSpeed]);
+
+
+    useEffect(() => {
+      return () => {
+        if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
+      };
+    }, []);
+
+  // Toggle Header/Footer visibility smooth animation
+  const toggleUiVisibility = useCallback(() => {
+    triggerHaptic();
+    const nextState = !isUiVisible;
+    setIsUiVisible(nextState);
+
+    Animated.timing(uiOpacity, {
+      toValue: nextState ? 1 : 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [isUiVisible, uiOpacity, triggerHaptic]);
+
+  const handleToggleFavorite = () => {
+    triggerHaptic();
+    setIsFavorite((prev) => !prev);
+    Animated.sequence([
+      Animated.timing(scaleAnim, { toValue: 1.2, duration: 100, useNativeDriver: true }),
+      Animated.timing(scaleAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
+    ]).start();
+  };
+
   const rawList = useMemo(() => {
-    if (Array.isArray(dataset)) {
-      console.log('[KITAB_READER]  Dataset is a top-level Array of length:', dataset.length);
-      return dataset;
-    }
-    const flattened =
+    if (!dataset) return [];
+    if (Array.isArray(dataset)) return dataset;
+    return (
       (dataset as any)?.data ||
       (dataset as any)?.kitabs ||
       (dataset as any)?.items ||
-      Object.values(dataset).flat();
-    console.log('[KITAB_READER]  Dataset converted to array of length:', flattened?.length);
-    return flattened;
-  }, []);
+      (typeof dataset === 'object' ? Object.values(dataset).flat() : [])
+    );
+  }, [dataset]); // Added missing dependency
 
-  // Find selected Kitab
   const selectedKitab = useMemo(() => {
-    if (!kitabId || !Array.isArray(rawList)) {
-      console.log('[KITAB_READER] ❌ Cannot search: kitabId or rawList missing');
-      return null;
-    }
+    if (!kitabId || !Array.isArray(rawList)) return null;
 
-    const found = rawList.find(
-      (item: any) =>
-        String(item.id) === String(kitabId) ||
-        String(item._id) === String(kitabId) ||
-        String(item.key) === String(kitabId)
+    const item = rawList.find(
+      (i: any) =>
+        String(i.id) === String(kitabId) ||
+        String(i._id) === String(kitabId) ||
+        String(i.key) === String(kitabId)
     );
 
-    console.log('[KITAB_READER]  Selected Kitab Found:', found ? 'YES' : 'NO');
-    if (found) {
-      console.log('[KITAB_READER]  Selected Kitab Object Keys:', Object.keys(found));
-      console.log('[KITAB_READER]  Selected Kitab Preview:', JSON.stringify(found).slice(0, 300));
-    }
-    return found;
-  }, [kitabId, rawList]);
+    if (!item) return null;
 
-  // Extract content items dynamically
+    const arabicTitle =
+      item.titles?.ar ||
+      item.title_ar ||
+      item.arabic_title ||
+      routeParams?.arabicTitle ||
+      routeParams?.arTitle ||
+      null;
+
+    const pageTitle =
+      item.titles?.en ||
+      item.title_en ||
+      item.title ||
+      routeParams?.title ||
+      'Kitab Reader';
+
+    return {
+      ...item,
+      arabicTitle,
+      pageTitle,
+    };
+  }, [kitabId, rawList, routeParams]);
+
+  const pageTitle = selectedKitab?.pageTitle || routeParams.title || 'Kitab Reader';
+  const arabicTitle = selectedKitab?.arabicTitle || routeParams.arabicTitle || null;
+
   const contentItems: any[] = useMemo(() => {
     if (!selectedKitab) return [];
-
-    let items = Array.isArray(selectedKitab)
-      ? selectedKitab
-      : selectedKitab.items ||
-        selectedKitab.verses ||
-        selectedKitab.content ||
-        selectedKitab.rows ||
-        selectedKitab.data ||
-        [];
-
-    console.log('[KITAB_READER]  Extracted contentItems length:', items.length);
-    return items;
+    return (
+      selectedKitab.items ||
+      selectedKitab.verses ||
+      selectedKitab.content ||
+      selectedKitab.rows ||
+      selectedKitab.data ||
+      []
+    );
   }, [selectedKitab]);
 
-  const handleDecreaseFont = () => {
-    triggerHaptic();
-    setFontSize((prev) => Math.max(16, prev - 2));
-  };
+  const htmlContent = useMemo(() => {
+    if (!contentItems.length) return '';
 
-  const handleIncreaseFont = () => {
-    triggerHaptic();
-    setFontSize((prev) => Math.min(40, prev + 2));
-  };
+    const activeKitabId = String(
+      routeParams?.kitabId || kitabId || ''
+    ).toLowerCase();
 
-  const handleToggleBookmark = () => {
-    triggerHaptic();
-    setIsBookmarked((prev) => !prev);
-  };
+    return contentItems
+      .map((item) => {
+        if (!item) return '';
 
-  const renderContentRow = ({ item, _index }: { item: any; _index: number }) => {
-      if (!item) return null;
+        const itemType = String(item.type || '').toLowerCase();
+        const itemId = String(item.id || item.kitabId || item.data?.id || '').toLowerCase();
+        const itemCategory = String(item.category || item.data?.category || '').toLowerCase();
 
-      //  DIVIDERS
-      if (
-        item.type === 'widget' ||
-        item.type === 'divider' ||
-        item.data?.ar === 'divider'
-      ) {
-        return (
-          <View className="flex-row items-center justify-center my-3 px-8">
-            <View className="flex-1 h-[1px] bg-[#C8D6C9]" />
-            <View className="mx-3 flex-row items-center">
-              <View className="w-1.5 h-1.5 rounded-full bg-[#1B5E20] opacity-60 mr-1" />
-              <Icon name="rhombus-medium" size={14} color="#1B5E20" />
-              <View className="w-1.5 h-1.5 rounded-full bg-[#1B5E20] opacity-60 ml-1" />
-            </View>
-            <View className="flex-1 h-[1px] bg-[#C8D6C9]" />
-          </View>
-        );
-      }
+        const itemIsMala =
+          Boolean(kitabId?.toLowerCase().includes('mala')) ||
+          activeKitabId.includes('mala') ||
+          item.isMala === true ||
+          item.data?.isMala === true ||
+          itemId.includes('mala') ||
+          itemType.includes('mala') ||
+          itemCategory.includes('mala');
 
-      // Extract Repeat / Dhikr Counts
-      const rawCount =
-        item.data?.count ||
-        item.data?.repeat ||
-        item.data?.times ||
-        item.count ||
-        item.repeat ||
-        null;
-
-      const parsedCount = rawCount ? parseInt(String(rawCount), 10) : 0;
-      const shouldShowCount = parsedCount > 1;
-
-      // Extract English/Translation text if present
-      const englishText = item.data?.en || item.en || null;
-
-      //  HEADERS
-      if (item.type === 'h1' || item.type === 'h2' || item.type === 'h3' || item.type === 'title') {
-        const headerText = typeof item.data?.ar === 'string' ? item.data.ar : item.value || '';
-        return (
-          <View className="py-3 my-1 items-center justify-center border-b border-[#E8EFE9]">
-            <Text
-              style={[styles.uthmanicFont, { fontSize: fontSize + 4, lineHeight: (fontSize + 4) * 2 }]}
-              className="text-center font-bold text-[#1B5E20]"
-            >
-              {headerText}
-            </Text>
-            {englishText && (
-              <Text className="text-sm font-semibold text-[#556B59] mt-1 text-center">
-                {englishText}
-              </Text>
-            )}
-          </View>
-        );
-      }
-
-      //  BAITHS (Double Hemistich Poetry)
-      if (item.type === 'baith') {
-        let hemistichs: string[] = [];
-
-        // Parse JSON string array inside data.ar if needed
-        if (typeof item.data?.ar === 'string') {
-          try {
-            const parsed = JSON.parse(item.data.ar);
-            if (Array.isArray(parsed)) hemistichs = parsed;
-          } catch (e) {
-            hemistichs = [item.data.ar];
-          }
-        } else if (Array.isArray(item.data?.ar)) {
-          hemistichs = item.data.ar;
+        if (
+          item.type === 'widget' ||
+          item.type === 'divider' ||
+          item.data?.ar === 'divider'
+        ) {
+          return `
+            <div class="divider">
+              <div class="divider-line"></div>
+              <div class="divider-dots">• ✦ •</div>
+              <div class="divider-line"></div>
+            </div>
+          `;
         }
 
-        const firstLine = hemistichs[0] || '';
-        const secondLine = hemistichs[1] || '';
+        const rawCount =
+          item.data?.count ||
+          item.data?.repeat ||
+          item.data?.times ||
+          item.count ||
+          item.repeat ||
+          null;
+        const parsedCount = rawCount ? parseInt(String(rawCount), 10) : 0;
+        const countBadgeHtml =
+          parsedCount > 1 ? `<span class="badge">${parsedCount}×</span>` : '';
+        const englishText = item.data?.en || item.en || null;
+        const englishHtml = englishText ? `<div class="translation">${englishText}</div>` : '';
 
-        return (
-          <View className="py-1.5 my-0.5 px-2 border-b border-[#E8EFE9]/40">
-            <View className="flex-row justify-between items-center">
-              {/* Left Hemistich (Second Half) */}
-              <Text
-                style={[styles.uthmanicFont, { fontSize, lineHeight: fontSize * 2.05 }]}
-                className="flex-1 text-center text-[#1C2A1E]"
-              >
-                {secondLine}
-              </Text>
+        if (
+          item.type === 'h1' ||
+          item.type === 'h2' ||
+          item.type === 'h3' ||
+          item.type === 'title'
+        ) {
+          const headerText =
+            typeof item.data?.ar === 'string' ? item.data.ar : item.value || '';
+          return `
+            <div class="header-block">
+              <h2 class="header-text">${headerText}</h2>
+              ${englishHtml}
+            </div>
+          `;
+        }
 
-              {/* Middle Divider Icon */}
-              {secondLine ? (
-                <View className="px-2">
-                  <Icon name="star-four-points-outline" size={12} color="#8F9E91" />
-                </View>
-              ) : null}
+        if (item.type === 'baith') {
+          let lines: string[] = [];
+          if (typeof item.data?.ar === 'string') {
+            try {
+              const parsed = JSON.parse(item.data.ar);
+              if (Array.isArray(parsed)) lines = parsed;
+            } catch (e) {
+              lines = [item.data.ar];
+            }
+          } else if (Array.isArray(item.data?.ar)) {
+            lines = item.data.ar;
+          }
 
-              {/* Right Hemistich (First Half) */}
-              <Text
-                style={[styles.uthmanicFont, { fontSize, lineHeight: fontSize * 2.05 }]}
-                className="flex-1 text-center text-[#1C2A1E]"
-              >
-                {firstLine}
-              </Text>
-            </View>
+          // --- MALA 2-LINE COUPLET BRANCH ---
+          if (itemIsMala) {
+            let malaCardsHtml = '';
+            for (let i = 0; i < lines.length; i += 2) {
+              const line1 = lines[i] || '';
+              const line2 = lines[i + 1] || '';
+              const coupletIndex = Math.floor(i / 2);
+              const bgClass = coupletIndex % 2 === 0 ? 'mala-even' : 'mala-odd';
 
-            {/* Repeat Badge for Baiths (> 1) */}
-            {shouldShowCount && (
-              <View className="align-self-center items-center mt-1">
-                <View className="bg-[#E8F5E9] border border-[#C8E6C9] px-2.5 py-0.5 rounded-full">
-                  <Text className="text-[11px] font-bold text-[#2E7D32]">
-                    {parsedCount}×
-                  </Text>
-                </View>
-              </View>
-            )}
-          </View>
-        );
+              const isLastCouplet = i + 2 >= lines.length;
+              const badgeHtml =
+                isLastCouplet && countBadgeHtml
+                  ? `<div class="baith-badge-wrap">${countBadgeHtml}</div>`
+                  : '';
+
+              malaCardsHtml += `
+                <div class="mala-card ${bgClass}">
+                  <div class="mala-text mala-line">${line1}</div>
+                  ${line2 ? `<div class="mala-text mala-line">${line2}</div>` : ''}
+                  ${badgeHtml}
+                </div>
+              `;
+            }
+            return malaCardsHtml;
+          }
+
+          // --- STANDARD BAITH CARD LOGIC ---
+          let baithCardsHtml = '';
+          for (let i = 0; i < lines.length; i += 2) {
+            const line1 = lines[i] || '';
+            const line2 = lines[i + 1] || '';
+            const coupletIndex = Math.floor(i / 2);
+            const bgClass = coupletIndex % 2 === 0 ? 'baith-even' : 'baith-odd';
+
+            const isLastCouplet = i + 2 >= lines.length;
+            const badgeHtml =
+              isLastCouplet && countBadgeHtml
+                ? `<div class="baith-badge-wrap">${countBadgeHtml}</div>`
+                : '';
+
+            baithCardsHtml += `
+              <div class="baith-card ${bgClass}">
+                <div class="baith-line">${line1}</div>
+                ${line2 ? `<div class="baith-line">${line2}</div>` : ''}
+                ${badgeHtml}
+              </div>
+            `;
+          }
+
+          return baithCardsHtml;
+        }
+
+        // STANDARD PROSE / HADITH / TEXT
+        const arabicContent = item.data?.ar || item.value || '';
+        const malaProseClass = itemIsMala ? 'mala-text' : '';
+
+        return `
+        <div class="prose-block">
+          <div class="prose-wrapper">
+            <p class="arabic-text ${malaProseClass}">
+              ${arabicContent}
+              ${countBadgeHtml}
+            </p>
+          </div>
+          ${englishHtml}
+        </div>
+        `;
+      })
+      .join('');
+  }, [contentItems, routeParams, kitabId]);
+
+
+  const injectedHtml = useMemo(() => {
+    return `
+      <!DOCTYPE html>
+      <html dir="rtl" lang="ar">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+        <style id="dynamic-styles">
+          :root {
+            --font-scale: ${fontScale};
+          }
+        </style>
+
+        <style>
+        ${fontCss}
+
+          * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+          }
+
+          /* GLOBAL ARABIC JOINING RULES */
+          body, p, div, span {
+            font-family: 'TestMalaFont', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            direction: rtl;
+
+            /* Force WebKit to enable complex script shaping */
+            text-rendering: optimizeLegibility;
+            font-feature-settings: "liga" 1, "mset" 1, "calt" 1;
+            -webkit-font-feature-settings: "liga" 1, "mset" 1, "calt" 1;
+
+            /* Prevent character spacing from detaching script joins */
+            letter-spacing: normal !important;
+            word-spacing: normal !important;
+          }
+
+          body {
+            background-color: #FAFBF9;
+            color: #111827;
+            margin: 0;
+            padding: ${HEADER_HEIGHT + insets.top + 10}px 16px ${insets.bottom + 50}px 16px;
+            font-size: ${fontSize}px;
+            line-height: 1.8;
+            text-align: right;
+          }
+
+          .divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 20px 0;
+          }
+          .divider-line {
+            flex: 1;
+            height: 1px;
+            background-color: #C8D6C9;
+          }
+          .divider-dots {
+            margin: 0 12px;
+            color: #1B5E20;
+            font-size: 14px;
+            opacity: 0.7;
+          }
+
+          .header-block {
+            text-align: center;
+            padding: 12px 0;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #E8EFE9;
+          }
+          .header-text {
+            color: #1B5E20;
+            font-size: ${fontSize + 2}px;
+            font-weight: bold;
+            line-height: 1.5;
+            margin: 0;
+          }
+
+          .baith-card {
+            width: 100vw;
+            margin-left: calc(-50vw + 50%);
+            margin-right: calc(-50vw + 50%);
+            margin-top: 0;
+            margin-bottom: 0;
+            padding: 6px 14px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            border: none;
+            border-radius: 0;
+          }
+
+          .baith-odd, .baith-even {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+          }
+
+          .baith-odd {
+            background-color: #F2F7F3;
+            padding-right: clamp(2px, calc(28vw - (var(--font-scale, 1) - 1) * 20vw), 80px);
+            padding-left: 14px;
+          }
+
+          .baith-even {
+            background-color: #E5EFE7;
+            padding-right: 14px;
+            padding-left: 14px;
+          }
+
+          .baith-line {
+            color: #000000;
+            font-size: ${fontSize}px;
+            line-height: 1.6;
+            text-align: right;
+            direction: rtl;
+            width: 100%;
+            box-sizing: border-box;
+            white-space: normal;
+            word-break: keep-all !important;
+            overflow-wrap: break-word;
+            letter-spacing: normal !important;
+            word-spacing: normal !important;
+          }
+
+          @media screen and (max-width: 380px) {
+            .baith-odd {
+              padding-right: 20px !important;
+            }
+          }
+
+          .prose-block {
+            width: 100%;
+            max-width: 100%;
+            margin: 9px 0;
+            padding: 0 6px;
+            box-sizing: border-box;
+          }
+
+          .prose-wrapper {
+            position: relative;
+            width: 100%;
+            display: block;
+          }
+
+          .arabic-text {
+            color: #1C2A1E;
+            font-size: ${fontSize}px;
+            line-height: 1.8;
+            direction: rtl;
+            margin: 0;
+            padding: 0;
+            text-align: justify;
+            text-justify: inter-word;
+            -webkit-text-justify: inter-word;
+            text-align-last: right;
+            letter-spacing: 0px !important;
+            font-variant-ligatures: normal;
+            white-space: normal;
+            word-break: keep-all !important;
+            overflow-wrap: normal !important;
+            -webkit-hyphens: none;
+            hyphens: none;
+          }
+
+          /* --- MALA STYLES MATCHING BAITH CARD LAYOUT --- */
+          .mala-card {
+            width: 100vw;
+            margin-left: calc(-50vw + 50%);
+            margin-right: calc(-50vw + 50%);
+            margin-top: 0;
+            margin-bottom: 0;
+            padding: 6px 14px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            border: none;
+            border-radius: 0;
+          }
+
+          .mala-odd, .mala-even {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+          }
+
+          .mala-odd {
+            background-color: #F2F7F3;
+            padding-right: clamp(2px, calc(28vw - (var(--font-scale, 1) - 1) * 20vw), 80px);
+            padding-left: 14px;
+          }
+
+          .mala-even {
+            background-color: #E5EFE7;
+            padding-right: 14px;
+            padding-left: 14px;
+          }
+
+          .mala-line,
+          .mala-card .mala-text,
+          div.mala-text,
+          p.mala-text {
+            font-family: 'MalaSpecificFont';
+            color: #1C2A1E !important;
+            font-size: ${fontSize + 4}px
+            line-height: 1.7 !important;
+            text-align: right !important;
+            direction: rtl !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            white-space: normal !important;
+            word-break: keep-all !important;
+            overflow-wrap: break-word !important;
+            letter-spacing: normal !important;
+            word-spacing: normal !important;
+          }
+
+          @media screen and (max-width: 380px) {
+            .mala-odd {
+              padding-right: 20px !important;
+            }
+          }
+
+          .badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #E6EFE8;
+            color: #1C2A1E;
+            font-size: ${fontSize}px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #C8DCD0;
+            margin-right: 8px;
+            margin-bottom: 4px;
+            vertical-align: middle;
+            line-height: 1.2;
+          }
+
+          .translation {
+            direction: ltr;
+            text-align: left;
+            font-size: 13px;
+            color: #6B7280;
+            line-height: 1.5;
+            margin-top: 4px;
+            font-family: sans-serif;
+          }
+        </style>
+      </head>
+      <body>
+        ${htmlContent}
+
+        <script>
+          (function() {
+            let animationFrameId = null;
+            let isTouchPaused = false;
+            let resumeTimeout = null;
+            let isDragging = false;
+            let currentY = window.scrollY;
+
+            const SPEED_MAP = {
+              0: 0,
+              0.25: 0.15,
+              0.5: 0.35,
+              0.75: 0.65,
+              1: 1.0,
+            };
+
+            function startAutoScroll(speed) {
+              if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+              const step = SPEED_MAP[speed] || 0;
+              if (step === 0) return;
+              currentY = window.scrollY;
+              function scrollStep() {
+                if (!isTouchPaused) {
+                  currentY += step;
+                  window.scrollTo(0, currentY);
+
+                  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+                  if (currentY >= maxScroll - 2) {
+                    cancelAnimationFrame(animationFrameId);
+                    return;
+                  }
+                } else {
+                  currentY = window.scrollY;
+                }
+                animationFrameId = requestAnimationFrame(scrollStep);
+              }
+              animationFrameId = requestAnimationFrame(scrollStep);
+            }
+
+            window.addEventListener('touchstart', function() {
+              isDragging = false;
+              isTouchPaused = true;
+              if (resumeTimeout) clearTimeout(resumeTimeout);
+            });
+
+            window.addEventListener('touchmove', function() {
+              isDragging = true;
+            });
+
+            window.addEventListener('touchend', function() {
+              if (resumeTimeout) clearTimeout(resumeTimeout);
+              resumeTimeout = setTimeout(function() {
+                currentY = window.scrollY;
+                isTouchPaused = false;
+              }, 1000);
+            });
+
+            function handleIncomingMessage(event) {
+              try {
+                const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+                if (!data) return;
+
+                if (data.type === 'SET_SCROLL_SPEED') {
+                  startAutoScroll(data.speed);
+                }
+
+                if (data.type === 'SET_FONT_SIZE') {
+                  const fs = data.fontSize;
+                  const scale = data.fontScale;
+
+                  document.documentElement.style.setProperty('--font-scale', scale);
+                  document.body.style.fontSize = fs + 'px';
+
+                  document.querySelectorAll('.arabic-text').forEach(el => el.style.fontSize = fs + 'px');
+                  document.querySelectorAll('.header-text').forEach(el => el.style.fontSize = (fs + 2) + 'px');
+                  document.querySelectorAll('.badge').forEach(el => el.style.fontSize = Math.max(12, fs - 6) + 'px');
+                  document.querySelectorAll('.baith-line').forEach(el => el.style.fontSize = fs + 'px');
+                  document.querySelectorAll('.mala-text').forEach(el => el.style.fontSize = (fs + 4) + 'px');
+                }
+              } catch (e) {}
+            }
+
+            window.addEventListener('message', handleIncomingMessage);
+            document.addEventListener('message', handleIncomingMessage);
+
+            document.addEventListener('click', function() {
+              if (!isDragging && window.ReactNativeWebView) {
+                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'TOGGLE_UI' }));
+              }
+            });
+          })();
+        </script>
+      </body>
+      </html>
+    `;
+  }, [htmlContent, insets.top]);
+
+
+  const onWebViewMessage = (event: any) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'TOGGLE_UI') {
+        toggleUiVisibility();
       }
+    } catch (e) {
+      // Fallback for simple string messages
+      toggleUiVisibility();
+    }
+  };
 
-      //  STANDARD PROSE / HADITH / TEXT PARAGRAPHS
-      const arabicContent = item.data?.ar || item.value || '';
+  const renderHeader = () => (
+    <Animated.View
+      pointerEvents={isUiVisible ? 'auto' : 'none'}
+      className="absolute top-0 left-0 right-0 z-50 flex-row items-center justify-between border-b border-gray-200 bg-white px-4"
+      style={{
+        paddingTop: insets.top,
+        height: HEADER_HEIGHT + insets.top,
+        opacity: uiOpacity,
+      }}
+    >
+      <TouchableOpacity
+        onPress={() => navigation.goBack()}
+        className="p-2 z-10 items-center justify-center"
+        hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+      >
+        <MaterialCommunityIcons
+          name="chevron-left"
+          size={32}
+          color={isDark ? '#FFFFFF' : '#64748B'} // Or use your theme variable
+        />
+      </TouchableOpacity>
 
-      return (
-        <View className="py-1 my-0.5 px-1">
-          <View className="flex-row justify-between items-start">
-            {/* Repeat Badge for Paragraphs (> 1) */}
-            {shouldShowCount && (
-              <View className="bg-[#E8F5E9] border border-[#A5D6A7] px-2 py-0.5 rounded-full mr-2 mt-1">
-                <Text className="text-xs font-bold text-[#1B5E20]">
-                  {parsedCount}×
-                </Text>
-              </View>
-            )}
 
-            {/* Arabic Content with Justified Alignment */}
-            <Text
-              style={[
-                styles.uthmanicFont,
-                {
-                  fontSize,
-                  lineHeight: fontSize * 2.05,
-                  textAlign: 'justify',
-                },
-              ]}
-              className="flex-1 text-[#111827]"
-            >
-              {arabicContent}
-            </Text>
-          </View>
-
-          {/* Translation Block */}
-          {englishText && (
-            <Text className="text-left text-xs font-normal text-gray-500 mt-1 leading-5">
-              {englishText}
-            </Text>
-          )}
-        </View>
-      );
-    };
-
-  return (
-    <SafeAreaView className="flex-1 bg-[#FAFBF9]" edges={['top', 'left', 'right']}>
-      {/* Header Bar */}
-      <View className="flex-row items-center justify-between px-5 py-3 bg-[#1B5E20] shadow-md">
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => {
-            triggerHaptic();
-            navigation.goBack();
+      <View className="flex-1 flex-col  items-center justify-center">
+        <Text
+          numberOfLines={1}
+          className="text-xl text-black max-w-[100%]"
+          style={{
+            fontFamily: 'Tajawal-Bold',
+              marginBottom: -2
           }}
-          className="w-10 h-10 bg-white/15 rounded-full items-center justify-center border border-white/10"
         >
-          <Icon name="arrow-left" size={22} color="white" />
-        </TouchableOpacity>
-
-        <Text className="flex-1 text-center text-white text-base font-bold px-3" numberOfLines={1}>
-          {pageTitle}
+          {arabicTitle || 'كِتَاب'}
+        </Text>
+        <Text
+          numberOfLines={1}
+          className="text-lg text-black mr-2 max-w-[100%]"
+          variant='semibold'
+        >
+          {pageTitle || 'Kitab'}
         </Text>
 
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={handleToggleBookmark}
-          className="w-10 h-10 bg-white/15 rounded-full items-center justify-center border border-white/10"
-        >
-          <Icon
-            name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-            size={22}
-            color={isBookmarked ? '#FFD700' : 'white'}
-          />
-        </TouchableOpacity>
       </View>
 
-      {/* Main Content Area */}
+      <TouchableOpacity
+        onPress={handleToggleFavorite}
+        activeOpacity={0.7}
+        className="p-2 items-center justify-center z-10"
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
+        <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+          <MaterialCommunityIcons
+            name={isFavorite ? 'star' : 'star-outline'}
+            size={28}
+            color={isFavorite ? '#EAB308' : '#64748B'} // Amber/Yellow when active
+          />
+        </Animated.View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+
+  const renderFooter = () => (
+    <Animated.View
+      pointerEvents={isUiVisible ? 'auto' : 'none'}
+      className="absolute bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 shadow-lg px-4"
+      style={{
+        paddingBottom: insets.bottom || 12,
+        paddingTop: 8,
+        opacity: uiOpacity,
+      }}
+    >
+      <View className="flex-row items-center justify-center relative min-h-[44px]">
+        {/* Left: Settings Button */}
+        <TouchableOpacity
+          onPress={() => setSettingsModalVisible(true)}
+          className="absolute left-0 w-10 h-10 items-center justify-center"
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <MaterialCommunityIcons name="cog-outline" size={26} color="#64748B" />
+        </TouchableOpacity>
+
+        {/* Center: Counter Component */}
+        <View className="flex-row items-center bg-gray-100 rounded-full border border-gray-200 px-1.5 py-1">
+          <TouchableOpacity
+            onPress={() => setCounterValue((prev) => Math.max(0, prev - 1))}
+            className="w-10 h-10 rounded-full bg-white items-center justify-center shadow-xs active:bg-gray-50"
+            activeOpacity={0.7}
+          >
+            <MaterialCommunityIcons name="minus" size={20} color="#0F766E" />
+          </TouchableOpacity>
+
+          <Text className="px-4 font-bold text-base text-teal-900 min-w-[44px] text-center">
+            {counterValue}
+          </Text>
+
+          <TouchableOpacity
+            onPress={() => setCounterValue((prev) => prev + 1)}
+            className="w-10 h-10 rounded-full bg-white items-center justify-center shadow-xs active:bg-gray-50"
+            activeOpacity={0.7}
+          >
+            <MaterialCommunityIcons name="plus" size={20} color="#0F766E" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Right: Reset Button */}
+        {counterValue > 0 && (
+          <TouchableOpacity
+            onPress={() => setCounterValue(0)}
+            className="absolute right-0 px-3 py-1.5 rounded-full bg-gray-100 border border-gray-200"
+            activeOpacity={0.7}
+          >
+            <Text className="text-xs font-semibold text-gray-600">Reset</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </Animated.View>
+  );
+
+  const SettingsModal = useMemo(() => {
+    const SPEED_OPTIONS = [
+      { label: 'Off', value: 0 },
+      { label: '0.25x', value: 0.25 },
+      { label: '0.5x', value: 0.5 },
+      { label: '0.75x', value: 0.75 },
+      { label: '1x', value: 1 },
+    ];
+
+    return (
+      <Modal
+        visible={settingsModalVisible}
+        transparent={true}
+        animationType="slide"
+        statusBarTranslucent={true}
+        onRequestClose={() => setSettingsModalVisible(false)}
+      >
+        <Pressable
+          className="flex-1 justify-end bg-black/50"
+          onPress={() => setSettingsModalVisible(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            className="rounded-t-3xl bg-white"
+            style={{
+              maxHeight: 480,
+              paddingBottom: (insets.bottom || 16) + 12,
+            }}
+          >
+            {/* Header */}
+            <View className="flex-row items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100">
+              <Text variant="bold" className="text-lg text-gray-800">
+                Reader Settings
+              </Text>
+              <TouchableOpacity
+                onPress={() => setSettingsModalVisible(false)}
+                className="p-1.5 -mr-1"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <MaterialCommunityIcons name="close" size={22} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Settings Body */}
+            <View className="px-6 pt-5 pb-2 space-y-6">
+              {/* 1. Font Size */}
+              <View className="mb-2">
+                <Text variant="semibold" className="text-sm text-gray-700 mb-1">
+                  Text Size
+                </Text>
+                <Slider
+                  style={{ width: '100%', height: 36 }}
+                  minimumValue={20}
+                  maximumValue={26}
+                  step={1}
+                  value={fontSize}
+                  onValueChange={(value) => setFontSize(value)}
+                  minimumTrackTintColor="#0F766E"
+                  maximumTrackTintColor="#CBD5E1"
+                  thumbTintColor="#0F766E"
+                />
+              </View>
+
+              {/* 2. Auto Scroll Speed Selection */}
+              <View className="mb-5">
+                <Text
+                  variant="semibold"
+                  className={`text-sm mb-2.5 ${
+                    isDark ? 'text-slate-200' : 'text-gray-700'
+                  }`}
+                >
+                  Auto Scroll Speed
+                </Text>
+
+                <View className="flex-row items-center justify-between gap-1.5">
+                  {SPEED_OPTIONS.map((option) => {
+                    const isSelected = scrollSpeed === option.value;
+                    return (
+                      <TouchableOpacity
+                        key={option.value}
+                        onPress={() => setScrollSpeed(option.value)}
+                        activeOpacity={0.7}
+                        className={`flex-1 py-2 rounded-xl items-center justify-center border ${
+                          isSelected
+                            ? 'bg-teal-700 border-teal-700'
+                            : isDark
+                            ? 'border-slate-700 bg-slate-800'
+                            : 'border-gray-200 bg-gray-50'
+                        }`}
+                      >
+                        <Text
+                          className={`text-xs font-bold ${
+                            isSelected
+                              ? 'text-white'
+                              : isDark
+                              ? 'text-slate-300'
+                              : 'text-gray-700'
+                          }`}
+                        >
+                          {option.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* 3. Theme Selection */}
+              <View className="mb-2">
+                <Text variant="semibold" className="text-sm text-gray-700 mb-2.5">
+                  Theme
+                </Text>
+                <View className="flex-row flex-wrap gap-2.5">
+                  {THEME_OPTIONS.map((themeOption) => {
+                    const isSelected = theme === themeOption.value;
+                    return (
+                      <TouchableOpacity
+                        key={themeOption.value}
+                        onPress={() => setTheme(themeOption.value)}
+                        activeOpacity={0.7}
+                        className={`px-4 py-2 rounded-full border ${
+                          isSelected
+                            ? 'bg-teal-50 border-teal-600'
+                            : 'border-gray-200 bg-white'
+                        }`}
+                      >
+                        <Text
+                          variant="medium"
+                          className={`text-xs ${
+                            isSelected ? 'text-teal-700' : 'text-gray-600'
+                          }`}
+                        >
+                          {themeOption.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    );
+  }, [settingsModalVisible, fontSize, scrollSpeed, theme, isDark, insets.bottom]);
+
+  useEffect(() => {
+    if (webViewRef.current) {
+      const payload = JSON.stringify({
+        type: 'SET_FONT_SIZE',
+        fontSize: fontSize,
+        fontScale: fontScale,
+      });
+
+      webViewRef.current.injectJavaScript(`
+        window.postMessage(${JSON.stringify(payload)}, '*');
+        true;
+      `);
+    }
+  }, [fontSize, fontScale]);
+
+  useFocusEffect(
+      useCallback(() => {
+        const onBackPress = () => {
+          // Perform the exact same navigation as your custom header back button
+          navigation.goBack();
+          return true; // Prevents default system pop behavior
+        };
+
+        const subscription = BackHandler.addEventListener(
+          'hardwareBackPress',
+          onBackPress
+        );
+
+        return () => subscription.remove();
+      }, [navigation])
+    );
+
+  return (
+    <View className="flex-1 bg-[#FAFBF9]">
+      <StatusBar
+            hidden={!isUiVisible}
+            showHideTransition="slide" // 'slide' or 'fade'
+            barStyle="dark-content"
+            backgroundColor="transparent"
+            translucent={true}
+          />
+      {/* Header Bar */}
+      {renderHeader()}
+
+      {/* Main WebView Content Area */}
       {!selectedKitab || contentItems.length === 0 ? (
         <View className="flex-1 justify-center items-center p-6">
           <Icon name="book-open-blank-variant" size={48} color="#9EA29F" />
@@ -307,56 +1027,26 @@ export const KitabReaderScreen = () => {
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={contentItems}
-          keyExtractor={(item, index) => item?.id?.toString() || index.toString()}
-          renderItem={renderContentRow}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 110 }}
-          showsVerticalScrollIndicator={false}
+          <WebView
+            ref={webViewRef}
+          originWhitelist={['*']}
+          allowFileAccess={true}
+          allowUniversalAccessFromFileURLs={true}
+          allowingReadAccessToURL={Platform.OS === 'ios' ? 'file://' : undefined}
+          onMessage={onWebViewMessage}
+          source={{
+            html: injectedHtml,
+            baseUrl: Platform.OS === 'android' ? 'file:///android_asset/' : 'file://',
+          }}
+          className="flex-1"
         />
       )}
 
-      {/* Reader Controls Footer */}
-      {selectedKitab && contentItems.length > 0 && (
-        <SafeAreaView edges={['bottom']} className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#E0E6E0] shadow-lg">
-          <View className="flex-row items-center justify-between px-6 py-3">
-            {/* Font Control Group */}
-            <View className="flex-row items-center bg-[#F0F4F1] rounded-xl px-2 py-1">
-              <TouchableOpacity
-                onPress={handleDecreaseFont}
-                className="w-8 h-8 items-center justify-center rounded-lg bg-white shadow-xs active:bg-gray-100"
-              >
-                <Icon name="minus" size={18} color="#1C2A1E" />
-              </TouchableOpacity>
+      {/* Footer */}
+      {renderFooter()}
 
-              <View className="flex-row items-center px-3">
-                <Icon name="format-size" size={18} color="#1B5E20" className="mr-1" />
-                <Text className="text-xs font-bold text-[#1C2A1E]">{fontSize}pt</Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={handleIncreaseFont}
-                className="w-8 h-8 items-center justify-center rounded-lg bg-white shadow-xs active:bg-gray-100"
-              >
-                <Icon name="plus" size={18} color="#1C2A1E" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Total Count */}
-            <View className="items-center">
-              <Text className="text-[11px] font-semibold text-[#556B59]">
-                {contentItems.length} Items
-              </Text>
-            </View>
-          </View>
-        </SafeAreaView>
-      )}
-    </SafeAreaView>
+      {/* Settings Modal */}
+      {SettingsModal}
+    </View>
   );
 };
-
-const styles = StyleSheet.create({
-  uthmanicFont: {
-    fontFamily: 'KfgqpcHafsUthmanicScriptRegular-1jGEe',
-  },
-});

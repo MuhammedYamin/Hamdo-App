@@ -1015,20 +1015,26 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
             className={`rounded-t-3xl ${isDark ? 'bg-slate-900' : 'bg-white'}`}
             style={{
               maxHeight: 400,
-              paddingBottom: insets.bottom || 20,
+              paddingBottom: (insets.bottom || 16) + 12,
             }}
           >
+            {/* Header */}
             <View
-              className={`flex-row items-center justify-between px-5 pt-4 pb-4 border-b ${
+              className={`flex-row items-center justify-between px-6 pt-5 pb-4 border-b ${
                 isDark ? 'border-slate-800' : 'border-gray-100'
               }`}
             >
-              <Text className={`text-lg font-semibold ${isDark ? 'text-slate-100' : 'text-gray-800'}`}>
+              <Text
+                variant='bold'
+                className={`text-lg ${
+                  isDark ? 'text-slate-100' : 'text-gray-800'
+                }`}
+              >
                 Reader Settings
               </Text>
               <TouchableOpacity
                 onPress={() => setSettingsModalVisible(false)}
-                className="p-2 -mr-2"
+                className="p-1.5 -mr-1"
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
                 <MaterialCommunityIcons
@@ -1039,13 +1045,19 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
               </TouchableOpacity>
             </View>
 
-            <View className="px-5 py-4">
-              <View className="mb-6">
-                <Text className={`text-base font-semibold ${isDark ? 'text-slate-200' : 'text-gray-700'}`}>
-                  Font Size
+            {/* Settings Body */}
+            <View className="px-6 pt-5 pb-2">
+              <View className="mb-2">
+                <Text
+                  variant='semibold'
+                  className={`text-sm  mb-1 ${
+                    isDark ? 'text-slate-200' : 'text-gray-700'
+                  }`}
+                >
+                  Text Size
                 </Text>
                 <Slider
-                  style={{ width: '100%', height: 40 }}
+                  style={{ width: '100%', height: 36 }}
                   minimumValue={14}
                   maximumValue={36}
                   step={1}
@@ -1058,38 +1070,41 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
                   maximumTrackTintColor={isDark ? '#334155' : '#CBD5E1'}
                   thumbTintColor="#0F766E"
                 />
-                <View className="flex-row justify-between px-1">
-                  <Text className="text-xs text-gray-400">Small</Text>
-                  <Text className="text-xs text-gray-400">Large</Text>
-                </View>
               </View>
 
-              {/* Theme Settings Selection */}
-              <View className="mb-3">
-                <Text className={`text-base font-semibold mb-3 ${isDark ? 'text-slate-200' : 'text-gray-700'}`}>
+              {/* 2. Theme Selection */}
+              <View className="mb-2">
+                <Text
+                  variant='semibold'
+                  className={`text-sm  mb-2.5 ${
+                    isDark ? 'text-slate-200' : 'text-gray-700'
+                  }`}
+                >
                   Theme
                 </Text>
-                <View className="flex-row flex-wrap gap-2">
+                <View className="flex-row flex-wrap gap-2.5">
                   {THEME_OPTIONS.map((themeOption) => {
                     const isSelected = theme === themeOption.value;
                     return (
                       <TouchableOpacity
                         key={themeOption.value}
                         onPress={() => setTheme(themeOption.value)}
+                        activeOpacity={0.7}
                         className={`px-4 py-2 rounded-full border ${
                           isSelected
                             ? 'bg-teal-50 border-teal-600'
                             : isDark
                             ? 'border-slate-700 bg-slate-800'
-                            : 'border-gray-300 bg-white'
+                            : 'border-gray-200 bg-white'
                         }`}
                       >
                         <Text
-                          className={`${
+                          variant='medium'
+                          className={`text-xs ${
                             isSelected
-                              ? 'text-teal-600 font-semibold'
+                              ? 'text-teal-700 '
                               : isDark
-                              ? 'text-slate-300'
+                              ? 'text-slate-300 '
                               : 'text-gray-600'
                           }`}
                         >
@@ -1106,7 +1121,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
       </Modal>
     );
   }, [settingsModalVisible, fontSize, theme, isDark, insets.bottom]);
-
   // Loading Screen Fallback
   if (loading) {
     return (
@@ -1145,10 +1159,14 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
         {/* Back Action */}
         <TouchableOpacity
           onPress={() => navigation.goBack()}
-          className="p-2 z-10"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          className="p-2 z-10 items-center justify-center"
+          hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
         >
-          <Text className={`text-xl ${textColor}`}>←</Text>
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={32}
+            color={isDark ? '#FFFFFF' : '#64748B'} // Or use your theme variable
+          />
         </TouchableOpacity>
 
         {/* Title View */}
@@ -1187,7 +1205,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
           <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
             <MaterialCommunityIcons
               name={isSaved ? 'bookmark' : 'bookmark-outline'}
-              size={24}
+              size={28}
               color={isSaved ? '#0F766E' : iconColor}
             />
           </Animated.View>

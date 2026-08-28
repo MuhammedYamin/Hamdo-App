@@ -171,7 +171,7 @@ export const NowPlayingBanner: React.FC<NowPlayingBannerProps> = React.memo(({
             reciter: selectedReciter,
           });
         }}
-        className="mx-4 my-2 flex-row items-center justify-between rounded-3xl bg-slate-100 border border-slate-300/80 p-3 shadow-lg shadow-slate-900/10 relative overflow-hidden"
+        className="mx-4 flex-row items-center justify-between rounded-3xl bg-slate-100 border border-slate-300/80 p-3 shadow-lg shadow-slate-900/10 relative overflow-hidden"
       >
         {/* Subtle Slate / Emerald Background Highlights */}
         <View className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-slate-200/60" />

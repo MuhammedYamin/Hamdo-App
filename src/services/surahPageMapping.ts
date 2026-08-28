@@ -43,7 +43,7 @@ export const SURAH_START_PAGES: SurahPageInfo[] = [
   { number: 33, nameTransliterated: 'Al-Ahzab', nameArabic: 'الأحزاب', startPage: 418 },
   { number: 34, nameTransliterated: "Saba'", nameArabic: 'سبإ', startPage: 428 },
   { number: 35, nameTransliterated: 'Fatir', nameArabic: 'فاطر', startPage: 434 },
-  { number: 36, nameTransliterated: 'Ya-Sin', nameArabic: 'يس', startPage: 440 },
+  { number: 36, nameTransliterated: 'YaSin', nameArabic: 'يس', startPage: 440 },
   { number: 37, nameTransliterated: 'As-Saffat', nameArabic: 'الصافات', startPage: 446 },
   { number: 38, nameTransliterated: 'Sad', nameArabic: 'ص', startPage: 453 },
   { number: 39, nameTransliterated: 'Az-Zumar', nameArabic: 'الزمر', startPage: 458 },

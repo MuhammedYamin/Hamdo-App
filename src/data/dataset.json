@@ -1893,11 +1893,11 @@
     ]
   },
   {
-    "id": "dua_al_karb",
+    "id": "dua_al_karb_short",
     "version": 1,
     "titles": {
-      "ar": "دعاء الكرب",
-      "en": "Dua Al Karb"
+      "ar": "دعاء الكرب (قصيرة)",
+      "en": "Dua Al Karb (Concise)"
     },
     "items": [
       {
@@ -5818,11 +5818,11 @@
     ]
   },
   {
-    "id": "dua_al_karb",
+    "id": "dua_al_karb_long",
     "version": 1,
     "titles": {
-      "ar": "دعاء الكرب",
-      "en": "Dua Al Karb"
+      "ar": "دعاء الكرب (طويلة)",
+      "en": "Dua Al Karb (Extended)"
     },
     "items": [
       {
@@ -6148,18 +6148,6 @@
     ],
     "categories": [
       "vaseelathul_ibad"
-    ]
-  },
-  {
-    "id": "ramadan_dua",
-    "version": 1,
-    "titles": {
-      "ar": "دعاء رمضان",
-      "en": "Ramadan Dua"
-    },
-    "items": [],
-    "categories": [
-      "dua"
     ]
   },
   {
@@ -13099,18 +13087,6 @@
     ]
   },
   {
-    "id": "life_&_marriage",
-    "version": 1,
-    "titles": {
-      "ar": "الحياة والزواج",
-      "en": "Life & Marriage"
-    },
-    "items": [],
-    "categories": [
-      "dua"
-    ]
-  },
-  {
     "id": "to_get_marriage_proposal",
     "version": 1,
     "titles": {
@@ -13487,18 +13463,6 @@
     ],
     "categories": [
       "etiquettes"
-    ]
-  },
-  {
-    "id": "illness",
-    "version": 1,
-    "titles": {
-      "ar": "امراض",
-      "en": "Illness"
-    },
-    "items": [],
-    "categories": [
-      "dua"
     ]
   },
   {

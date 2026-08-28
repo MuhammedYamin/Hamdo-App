@@ -56,6 +56,5 @@ export type QuranStackParamList = {
 
 export type KitabStackParamList = {
   KitabHome: undefined;
-  KitabList: undefined;
   KitabReader: undefined;
 }

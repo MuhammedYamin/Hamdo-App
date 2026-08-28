@@ -1,13 +1,13 @@
 import {
-    View,
-    Dimensions,
-    ImageBackground,
-    TextInput,
-    Pressable,
-    ScrollView,
-    FlatList,
-    Image,
-    Animated,
+  View,
+  Dimensions,
+  ImageBackground,
+  TextInput,
+  Pressable,
+  ScrollView,
+  FlatList,
+  Image,
+  Animated,
   TouchableOpacity,
   ActivityIndicator
 } from "react-native";
@@ -32,33 +32,29 @@ import { useAudioContext } from '../../../../context/AudioContext';
 const BG_IMAGE = require("../../../../../assets/images/ziker_bg.webp");
 const QURAN_HEADER_ICON = require("../../../../../assets/images/icons/quran-kareem.webp");
 
-
-
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window");
-const TAB_CONTAINER_WIDTH = SCREEN_WIDTH - 48;
-const TAB_WIDTH = TAB_CONTAINER_WIDTH / 4;
+
 type TabType = "Surah" | "Juz" | "Audio" | "Saved";
 
 const PLACEHOLDERS: Record<TabType, string> = {
-    Surah: "Search surah name or number",
-    Juz: "Search juz or surah",
-    Audio: "Search recitations",
-    Saved: "Search bookmarks or page",
+  Surah: "Search surah name or number",
+  Juz: "Search juz or surah",
+  Audio: "Search recitations",
+  Saved: "Search bookmarks or page",
 };
 
 const TAB_ORDER: Record<TabType, number> = {
-    Surah: 0,
-    Juz: 1,
-    Audio: 2,
-    Saved: 3,
+  Surah: 0,
+  Juz: 1,
+  Audio: 2,
+  Saved: 3,
 };
 
 const TABS: TabType[] = ["Surah", "Juz", "Audio", "Saved"];
 
+// Animated FlatList for scroll events
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList);
 
-
-
-// Outside the component (Evaluated once when app loads)
 const SURAH_MAP = new Map(SURAH_LIST.map((s) => [s.id, s]));
 const DEFAULT_QUICK_IDS = [36, 67, 56, 44, 32];
 
@@ -76,36 +72,70 @@ const getQuickAccessList = () => {
 export default function QuranHomeScreen() {
   const navigation = useNavigation<any>();
   const { setCurrentlyPlayingSurah, selectedReciter } = useAudioContext();
-  // --- Local UI States ---
+
   const [isReady, setIsReady] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>("Surah");
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Dynamic User Data States
+  // Data states
   const [savedBookmarks, setSavedBookmarks] = useState<BookmarkItem[]>([]);
   const [quickAccessSurahs, setQuickAccessSurahs] = useState<SurahItem[]>([]);
 
-  // --- Animation & Scrolling Refs ---
+  // Scroll tracking & tab indicator
   const horizontalPagerRef = useRef<FlatList>(null);
-  const isAnimating = useRef(false);
-  const isUserDragging = useRef(false);
-  const prevTabIndexRef = useRef(0);
-
-  const initialTabIndex = TAB_ORDER[activeTab] || 0;
-  const tabPositionX = useRef(new Animated.Value(initialTabIndex * TAB_WIDTH + 1)).current;
-  const tabScaleX = useRef(new Animated.Value(1)).current;
-
+  const scrollX = useRef(new Animated.Value(0)).current;
   const [containerWidth, setContainerWidth] = useState(0);
   const tabWidth = containerWidth > 0 ? (containerWidth - 8) / TABS.length : 0;
+  const currentScrollXRef = useRef(0);
+  const currentTabIndexRef = useRef(0); // defaults to Surah
 
-  // Deferred initial render to keep navigation transition smooth
+  // Interpolate scroll position to indicator position (always used)
+  const scrollTabPositionX = useMemo(() => {
+    if (tabWidth > 0) {
+      return scrollX.interpolate({
+        inputRange: TABS.map((_, i) => i * SCREEN_WIDTH),
+        outputRange: TABS.map((_, i) => i * tabWidth),
+        extrapolate: "clamp",
+      });
+    }
+    // Fallback if width not set yet
+    return new Animated.Value(0);
+  }, [tabWidth, scrollX]);
+
+
   useEffect(() => {
-    startTransition(() => {
+    const timer = setTimeout(() => {
       setIsReady(true);
-    });
+    }, 100);
+    return () => clearTimeout(timer);
   }, []);
 
-  // Sync bookmarks and quick access whenever screen comes back into focus
+
+  // Deferred initial render
+  useFocusEffect(
+    useCallback(() => {
+      // Load bookmarks and quick access (can be synchronous)
+      setSavedBookmarks(getBookmarks());
+      setQuickAccessSurahs(getQuickAccessList());
+
+      // Restore scroll position after render
+      const timer = setTimeout(() => {
+        if (horizontalPagerRef.current) {
+          const offset = currentTabIndexRef.current * SCREEN_WIDTH;
+          horizontalPagerRef.current.scrollToOffset({ offset, animated: false });
+          const tab = TABS[currentTabIndexRef.current];
+          if (tab && tab !== activeTab) {
+            setActiveTab(tab);
+          }
+        }
+      }, 50); // small delay to ensure list is ready
+
+      return () => clearTimeout(timer);
+    }, []) // empty deps so it runs every focus
+  );
+
+
+  // Load bookmarks and quick access on focus
   useFocusEffect(
     useCallback(() => {
       setSavedBookmarks(getBookmarks());
@@ -113,7 +143,6 @@ export default function QuranHomeScreen() {
     }, [])
   );
 
-  // Trigger haptic feedback safely
   const triggerHaptic = useCallback(() => {
     ReactNativeHapticFeedback.trigger("impactLight", {
       enableVibrateFallback: true,
@@ -121,39 +150,7 @@ export default function QuranHomeScreen() {
     });
   }, []);
 
-
-  useEffect(() => {
-    if (tabWidth === 0) return;
-
-    const currentValidIndex = TAB_ORDER[activeTab];
-    const targetPosition = currentValidIndex * tabWidth;
-    const indexDistance = Math.abs(currentValidIndex - prevTabIndexRef.current);
-
-    prevTabIndexRef.current = currentValidIndex;
-    const peakStretch = indexDistance === 0 ? 1 : 1 + Math.min(indexDistance * 0.12, 0.35);
-
-    Animated.parallel([
-      Animated.spring(tabPositionX, {
-        toValue: targetPosition,
-        useNativeDriver: true,
-        friction: 8,
-        tension: 40,
-      }),
-      Animated.sequence([
-        Animated.timing(tabScaleX, {
-          toValue: peakStretch,
-          duration: 90,
-          useNativeDriver: true,
-        }),
-        Animated.spring(tabScaleX, {
-          toValue: 1,
-          useNativeDriver: true,
-          friction: 6,
-          tension: 45,
-        }),
-      ]),
-    ]).start();
-  }, [activeTab, tabWidth, tabPositionX, tabScaleX]);
+  // Filtered data
   const filteredSurahs = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return SURAH_LIST;
@@ -177,12 +174,10 @@ export default function QuranHomeScreen() {
   const filteredBookmarks = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return savedBookmarks;
-
     return savedBookmarks.filter((bookmark) => {
       const surahNameEn = bookmark.surahNameEn?.toLowerCase() || "";
       const surahNameAr = bookmark.surahNameAr?.toLowerCase() || "";
       const pageNum = bookmark.pageNumber?.toString() || "";
-
       return (
         surahNameEn.includes(query) ||
         surahNameAr.includes(query) ||
@@ -194,7 +189,6 @@ export default function QuranHomeScreen() {
   const filteredAudioSurahs = useMemo<AudioRowItem[]>(() => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return SURAH_START_PAGES;
-
     return SURAH_START_PAGES.filter(
       (surah: AudioRowItem) =>
         surah.nameTransliterated.toLowerCase().includes(query) ||
@@ -203,7 +197,7 @@ export default function QuranHomeScreen() {
     );
   }, [searchQuery]);
 
-  // --- Navigation & Action Handlers ---
+  // --- Navigation handlers ---
   const handleSurahPress = useCallback((surahId: number) => {
     triggerHaptic();
     navigation.navigate("QuranReader", { mode: "surah", targetId: surahId });
@@ -236,40 +230,28 @@ export default function QuranHomeScreen() {
     });
   }, [navigation, triggerHaptic]);
 
-  // --- Tab Switch & Pager Logic ---
-  //  Updated Tab Switch Handler
+  // --- Tab switch handler (simplified) ---
   const handleTabSwitch = useCallback((tab: TabType) => {
     if (activeTab === tab) return;
-
-    // Explicitly mark that this is a button tap, NOT a manual swipe drag
-    isUserDragging.current = false;
-    setActiveTab(tab);
+    const tabIndex = TAB_ORDER[tab];
     triggerHaptic();
+    setActiveTab(tab); // optimistic update
 
+    // Cancel any ongoing scroll animation by jumping to the current position
     horizontalPagerRef.current?.scrollToOffset({
-      offset: TAB_ORDER[tab] * SCREEN_WIDTH,
+      offset: currentScrollXRef.current,
+      animated: false,
+    });
+
+    // Start new smooth animation to the target tab
+    horizontalPagerRef.current?.scrollToOffset({
+      offset: tabIndex * SCREEN_WIDTH,
       animated: true,
     });
+    currentTabIndexRef.current = TAB_ORDER[tab];
   }, [activeTab, triggerHaptic]);
 
-  // Updated Scroll Listener
-  const handleScrollUpdate = useCallback((e: any) => {
-    // ONLY sync activeTab if the user is physically dragging/swiping the screen
-    if (!isUserDragging.current) return;
-
-    const offsetX = e.nativeEvent.contentOffset.x;
-    const prospectiveIndex = Math.max(
-      0,
-      Math.min(Math.round(offsetX / SCREEN_WIDTH), TABS.length - 1)
-    );
-    const targetTab = TABS[prospectiveIndex];
-
-    if (targetTab && activeTab !== targetTab) {
-      setActiveTab(targetTab);
-    }
-  }, [activeTab]);
-
-  // --- Row Renderers ---
+  // --- Row renderers ---
   const renderSurahRow = useCallback(
     ({ item }: { item: SurahItem }) => <SurahRow item={item} onPress={handleSurahPress} />,
     [handleSurahPress]
@@ -315,8 +297,8 @@ export default function QuranHomeScreen() {
             onPress={() => {
               triggerHaptic();
               requestAnimationFrame(() => {
-                    navigation.goBack();
-                  });
+                navigation.goBack();
+              });
             }}
             className="w-10 h-10 bg-white/20 rounded-full items-center justify-center border border-white/10"
           >
@@ -383,55 +365,101 @@ export default function QuranHomeScreen() {
                   onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
                   style={{
                     flexDirection: "row",
-                    backgroundColor: "#F9FAFB",
+                    backgroundColor: "#F3F4F6",
                     borderRadius: 16,
                     padding: 4,
                     position: "relative",
                     alignItems: "center",
                     width: "100%",
+                    height: 44,
                   }}
                 >
-                  {tabWidth > 0 && (
-                  <Animated.View
-                    style={{
-                      position: "absolute",
-                      top: 4,
-                      bottom: 4,
-                      width: TAB_WIDTH - 2,
-                      backgroundColor: "#047857",
-                      borderRadius: 12,
-                      transform: [{ translateX: tabPositionX }, { scaleX: tabScaleX }],
-                      shadowColor: "#047857",
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.2,
-                      shadowRadius: 6,
-                      elevation: 2,
-                    }}
-                  />
-)}
-                  {TABS.map((tab) => {
-                    const isActive = activeTab === tab;
-                    return (
-                      <Pressable
-                        key={tab}
-                        onPress={() => handleTabSwitch(tab)}
-                        style={{ flex: 1, paddingVertical: 10, alignItems: "center", justifyContent: "center", zIndex: 10 }}
+                  {/* Static tabs */}
+                  {TABS.map((tab) => (
+                    <Pressable
+                      key={tab}
+                      onPress={() => handleTabSwitch(tab)}
+                      style={{
+                        flex: 1,
+                        height: "100%",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        zIndex: 1,
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        variant="medium"
+                        style={{
+                          color: "#6B7280",
+                          fontSize: 12,
+                          textAlign: "center",
+                          includeFontPadding: false,
+                        }}
                       >
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            color: isActive ? "#FFFFFF" : "#6B7280",
-                            fontSize: 11,
-                            fontWeight: "600",
-                            textAlign: "center",
-                            width: "100%",
-                          }}
-                        >
-                          {tab}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                        {tab}
+                      </Text>
+                    </Pressable>
+                  ))}
+
+                  {/* Moving green capsule with white text overlay */}
+                  {tabWidth > 0 && (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={{
+                        position: "absolute",
+                        top: 4,
+                        bottom: 4,
+                        left: 4,
+                        width: tabWidth,
+                        backgroundColor: "#047857",
+                        borderRadius: 12,
+                        transform: [{ translateX: scrollTabPositionX }], // Only one animated value
+                        shadowColor: "#047857",
+                        shadowOffset: { width: 0, height: 4 },
+                        shadowOpacity: 0.25,
+                        shadowRadius: 6,
+                        elevation: 3,
+                        overflow: "hidden",
+                        zIndex: 2,
+                      }}
+                    >
+                      <Animated.View
+                        style={{
+                          flexDirection: "row",
+                          width: containerWidth - 8,
+                          height: "100%",
+                          alignItems: "center",
+                          transform: [{ translateX: Animated.multiply(scrollTabPositionX, -1) }],
+                        }}
+                      >
+                        {TABS.map((tab) => (
+                          <View
+                            key={`overlay-${tab}`}
+                            style={{
+                              width: tabWidth,
+                              height: "100%",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              variant="semibold"
+                              style={{
+                                color: "#FFFFFF",
+                                fontSize: 12,
+                                textAlign: "center",
+                                includeFontPadding: false,
+                              }}
+                            >
+                              {tab}
+                            </Text>
+                          </View>
+                        ))}
+                      </Animated.View>
+                    </Animated.View>
+                  )}
                 </View>
               </View>
             </View>
@@ -446,29 +474,31 @@ export default function QuranHomeScreen() {
                   <ActivityIndicator size="large" color="#059669" />
                 </View>
               ) : (
-                <FlatList
-                  ref={horizontalPagerRef}
+                <AnimatedFlatList
+                  ref={horizontalPagerRef as any}
                   horizontal
                   pagingEnabled
                   showsHorizontalScrollIndicator={false}
                   data={TABS}
-                  keyExtractor={(item) => item}
+                  keyExtractor={(item) => item as string}
                   getItemLayout={(_, index) => ({
                     length: SCREEN_WIDTH,
                     offset: SCREEN_WIDTH * index,
                     index,
                   })}
-                  onScrollBeginDrag={() => {
-                    isUserDragging.current = true;
-                  }}
-                  onScroll={handleScrollUpdate}
-                  onScrollAnimationEnd={() => {
-                    isAnimating.current = false;
-                    isUserDragging.current = false;
-                  }}
-                  onMomentumScrollEnd={() => {
-                    isUserDragging.current = false;
-                    isAnimating.current = false;
+                  onScroll={Animated.event(
+                    [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+                    {
+                      useNativeDriver: true,
+                      listener: (event: any) => {
+                        currentScrollXRef.current = event.nativeEvent.contentOffset.x;
+                      },
+                    }
+                  )}
+                  onMomentumScrollEnd={(e: any) => {
+                    const targetIndex = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+                    currentTabIndexRef.current = targetIndex;
+                    setActiveTab(TABS[targetIndex]);
                   }}
                   scrollEventThrottle={16}
                   style={{ flex: 1 }}
