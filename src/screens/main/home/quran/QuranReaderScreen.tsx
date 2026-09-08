@@ -9,11 +9,13 @@ import {
   Dimensions,
   Pressable,
   StatusBar,
-  useColorScheme
+  useColorScheme,
+  LayoutAnimation,
+  UIManager
 } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import WebView from 'react-native-webview';
+import WebView , { WebViewMessageEvent } from 'react-native-webview';
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import Text from '../../../../components/TextWrapper';
 import { ReaderAyah } from '../../../../types/quranDb.types';
@@ -130,6 +132,10 @@ const cleanVerseText = (text: string, isFirstAyah: boolean): string => {
     .replace(/\u25CC/g, '')
     .trim();
 };
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 const INJECTED_LONG_PRESS_JS = `
   (function() {
@@ -250,11 +256,40 @@ const MushafPage = React.memo(({
   onAyahLongPress,
   fontSize = 20,
   theme = 'light',
-  isUiVisible = true
+  isUiVisible,
 }: MushafPageProps) => {
   const insets = useSafeAreaInsets();
+  const webViewRef = useRef<React.ElementRef<typeof WebView>>(null);
 
+  // Calculate dynamic padding targets
+    const paddingTopWithUi = (insets.top || 0) + HEADER_HEIGHT + 16;
+    const paddingTopNoUi = (insets.top || 0) + 16;
 
+    const paddingBottomWithUi = (insets.bottom || 0) + FOOTER_HEIGHT + 24;
+    const paddingBottomNoUi = (insets.bottom || 0) + 20;
+
+    // Direct Web injection when UI Visibility toggles
+      useEffect(() => {
+        if (!webViewRef.current) return;
+
+        const targetTop = isUiVisible ? paddingTopWithUi : paddingTopNoUi;
+        const targetBottom = isUiVisible ? paddingBottomWithUi : paddingBottomNoUi;
+
+        const script = `
+          (function() {
+            if (document.body) {
+              document.body.style.paddingTop = '${targetTop}px';
+              document.body.style.paddingBottom = '${targetBottom}px';
+            }
+          })();
+          true;
+        `;
+
+        webViewRef.current.injectJavaScript(script);
+      }, [isUiVisible, paddingTopWithUi, paddingTopNoUi, paddingBottomWithUi, paddingBottomNoUi]);
+
+      const initialPaddingTop = isUiVisible ? paddingTopWithUi : paddingTopNoUi;
+      const initialPaddingBottom = isUiVisible ? paddingBottomWithUi : paddingBottomNoUi;
 
   const surahGroups = useMemo(() => {
     if (!verses || verses.length === 0) return [];
@@ -303,13 +338,7 @@ const MushafPage = React.memo(({
   const ayahBadgeColor = isDark ? '#f59e0b' : 'rgba(146, 64, 14, 0.85)';
   const badgeFontSize = Math.max(12, Math.round(fontSize * 0.85));
 
-  const paddingTop = isUiVisible
-      ? HEADER_HEIGHT + (insets.top || 0) + 8
-      : (insets.top || 0) + 12;
 
-    const paddingBottom = isUiVisible
-      ? FOOTER_HEIGHT + (insets.bottom || 0) + 48
-      : (insets.bottom || 0) + 38;
 
   const htmlContent = useMemo(() => {
     if (!verses || verses.length === 0) return '';
@@ -349,25 +378,37 @@ const MushafPage = React.memo(({
           -webkit-touch-callout: none;
         }
 
-        body {
-          margin: 0;
-          padding: ${paddingTop}px 14px ${paddingBottom}px 14px;
-          background-color: ${bgColor};
-          font-family: 'UthmanicFont', sans-serif;
-          direction: rtl;
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-          min-height: 100vh;
-          /* GPU acceleration & offscreen render optimization */
-          content-visibility: auto;
-          -webkit-font-smoothing: antialiased;
-        }
+        html {
+          height: 100%;
+                  overflow-y: auto;
+                  -webkit-overflow-scrolling: touch;
+                }
 
-        .surah-container {
-          margin-bottom: -35px;
-          width: 100%;
-        }
+                body {
+                          margin: 0;
+                          padding-top: ${initialPaddingTop}px;
+                          padding-bottom: ${initialPaddingBottom}px;
+                          padding-left: 16px;
+                          padding-right: 16px;
+                          background-color: ${bgColor};
+                          font-family: 'UthmanicFont', sans-serif;
+                          direction: rtl;
+                          display: flex;
+                          flex-direction: column;
+                          justify-content: center;
+                          min-height: 100%;
+                          box-sizing: border-box;
+                          transition: padding 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+                          -webkit-font-smoothing: antialiased;
+                        }
+
+
+                        .surah-container {
+                                  margin-bottom: 0px;
+                                  width: 100%;
+                                  padding-top: 8px;
+                                  padding-bottom: 8px;
+                                }
 
         .surah-header-frame {
           text-align: center;
@@ -448,8 +489,6 @@ const MushafPage = React.memo(({
     `;
   }, [surahGroups,
       verses,
-      paddingTop,
-      paddingBottom,
       fontSize,
       isDark,
       bgColor,
@@ -469,7 +508,8 @@ const MushafPage = React.memo(({
   return (
     <View className={`flex-1 ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
       <WebView
-        key={`webview-page-${pageNum}-${fontSize}-${theme}-${isUiVisible}`}
+        ref={webViewRef}
+        key={`webview-page-${pageNum}-${fontSize}-${theme}`}
         originWhitelist={['*']}
         source={{
           html: htmlContent,
@@ -490,26 +530,26 @@ const MushafPage = React.memo(({
         overScrollMode="never"
         bounces={false}
         style={{ flex: 1, backgroundColor: bgColor }}
-        onMessage={(event) => {
+        onMessage={(event: WebViewMessageEvent) => {
           try {
-              const data = JSON.parse(event.nativeEvent.data);
+            const data = JSON.parse(event.nativeEvent.data);
 
-              if (data.type === 'TOGGLE_UI') {
-                onToggleUi();
-              } else if (data.type === 'AYAH_LONG_PRESS') {
-                if (onAyahLongPress) {
-                  onAyahLongPress({
-                    surahNumber: Number(data.surahNumber),
-                    ayahNumber: Number(data.ayahNumber),
-                  });
-                }
-              }
-            } catch (e) {
-              if (event.nativeEvent.data === 'toggle_ui') {
-                onToggleUi();
+            if (data.type === 'TOGGLE_UI') {
+              onToggleUi();
+            } else if (data.type === 'AYAH_LONG_PRESS') {
+              if (onAyahLongPress) {
+                onAyahLongPress({
+                  surahNumber: Number(data.surahNumber),
+                  ayahNumber: Number(data.ayahNumber),
+                });
               }
             }
-          }}
+          } catch (e) {
+            if (event.nativeEvent.data === 'toggle_ui') {
+              onToggleUi();
+            }
+          }
+        }}
       />
     </View>
   );
@@ -659,12 +699,8 @@ export const EnhancedQuranFooter = ({
   );
 };
 
-
-
 // Main QuranReaderScreen component
 const EMPTY_VERSES: ReaderAyah[] = [];
-
-
 
 export default function QuranReaderScreen({ route, navigation }: ReaderRouteParams) {
   const systemColorScheme = useColorScheme();
@@ -710,6 +746,9 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
   const borderBg = isDark ? 'border-slate-800' : 'border-slate-100';
   const textColor = isDark ? 'text-slate-100' : 'text-slate-900';
   const iconColor = isDark ? '#94A3B8' : '#64748B';
+
+  const topPadding = isUiVisible ? HEADER_HEIGHT + insets.top : insets.top;
+  const bottomPadding = isUiVisible ? FOOTER_HEIGHT + insets.bottom : insets.bottom;
 
   useEffect(() => {
     setSliderValue(currentPageNum);
@@ -816,7 +855,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     [currentPageNum, loadWindow]
   );
 
-  // Revert page handler
   const handleRevertPage = useCallback(async () => {
     if (previousPage === null) return;
     const pageToReturnTo = previousPage;
@@ -830,7 +868,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     setLoading(false);
   }, [previousPage, currentPageNum, loadWindow]);
 
-  // Haptic feedback trigger
   const triggerHaptic = useCallback(() => {
     if (isHapticEnabled) {
       ReactNativeHapticFeedback.trigger('impactLight', {
@@ -840,15 +877,16 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     }
   }, [isHapticEnabled]);
 
-  // Toggle UI visibility
+  // 2. Trigger LayoutAnimation when toggling UI
   const toggleUi = useCallback(() => {
     setIsUiVisible((prev) => {
       const nextState = !prev;
       StatusBar.setHidden(!nextState, 'fade');
 
+      // Smooth native fade for header and footer overlays
       Animated.timing(uiOpacity, {
         toValue: nextState ? 1 : 0,
-        duration: 150,
+        duration: 200,
         useNativeDriver: true,
       }).start();
 
@@ -915,7 +953,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     };
   }, [mode, targetId, loadWindow]);
 
-  // Synchronize surah header info
   useEffect(() => {
     const verses = loadedPages[currentPageNum];
     if (verses && verses.length > 0) {
@@ -929,7 +966,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     }
   }, [currentPageNum, loadedPages]);
 
-  // Save last read position
   useEffect(() => {
     if (_currentSurahNumber) {
       saveLastReadSurah(_currentSurahNumber);
@@ -1121,7 +1157,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
       </Modal>
     );
   }, [settingsModalVisible, fontSize, theme, isDark, insets.bottom]);
-  // Loading Screen Fallback
   if (loading) {
     return (
       <SafeAreaView
@@ -1133,7 +1168,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     );
   }
 
-  // Main Render View
   return (
     <SafeAreaView
       edges={[]}
@@ -1146,14 +1180,14 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
         translucent
       />
 
-      {/* HEADER */}
+      {/* QURAN HEADER */}
       <Animated.View
         pointerEvents={isUiVisible ? 'auto' : 'none'}
         className={`absolute top-0 left-0 right-0 z-50 flex-row items-center justify-between border-b px-4 ${containerBg} ${borderBg}`}
         style={{
           paddingTop: insets.top,
           height: HEADER_HEIGHT + insets.top,
-          opacity: uiOpacity,
+          opacity: uiOpacity, // Added smooth fade opacity
         }}
       >
         {/* Back Action */}
@@ -1165,7 +1199,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
           <MaterialCommunityIcons
             name="chevron-left"
             size={32}
-            color={isDark ? '#FFFFFF' : '#64748B'} // Or use your theme variable
+            color={isDark ? '#FFFFFF' : '#64748B'}
           />
         </TouchableOpacity>
 

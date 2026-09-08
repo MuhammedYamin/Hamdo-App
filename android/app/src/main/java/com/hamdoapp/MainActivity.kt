@@ -1,4 +1,4 @@
-package com.hamdoapp
+package com.hamdo
 
 import android.os.Bundle // Import Bundle
 import com.facebook.react.ReactActivity

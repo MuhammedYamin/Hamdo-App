@@ -115,15 +115,23 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
     }
   }, [ayahNumber, surahNumber, onAyahChange, isLoading]);
 
-  // Synchronize system notification bar events
+  // Synchronize system notification bar events & native player buffering state
   useTrackPlayerEvents(
     [
       Event.PlaybackQueueEnded,
       Event.RemoteNext,
       Event.RemotePrevious,
+      Event.PlaybackState,
     ],
     (event) => {
-      if (event.type === Event.PlaybackQueueEnded && isContinuousRef.current) {
+      if (event.type === Event.PlaybackState) {
+        const state = event.state;
+        if (state === State.Buffering || state === State.Loading) {
+          setIsLoading(true);
+        } else if (state === State.Playing || state === State.Paused || state === State.Stopped) {
+          setIsLoading(false);
+        }
+      } else if (event.type === Event.PlaybackQueueEnded && isContinuousRef.current) {
         handleNextAyah();
       } else if (event.type === Event.RemoteNext) {
         handleNextAyah();
@@ -159,7 +167,6 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
         return;
       }
 
-      setIsLoading(false);
       await TrackPlayer.play();
     } catch (error) {
       console.error('[TrackPlayer] Error playing audio:', error);

@@ -50,7 +50,7 @@ export const KitabReaderScreen = () => {
   const systemColorScheme = useColorScheme();
 const webViewRef = useRef<WebView>(null);
 
-  const [fontSize, setFontSize] = useState<number>(24);
+  const [fontSize, setFontSize] = useState<number>(28);
 
   const routeParams = route.params || {};
   const kitabId = routeParams.kitabId || routeParams.itemId;
@@ -771,62 +771,71 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
   );
 
   const renderFooter = () => (
-    <Animated.View
-      pointerEvents={isUiVisible ? 'auto' : 'none'}
-      className="absolute bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 shadow-lg px-4"
-      style={{
-        paddingBottom: insets.bottom || 12,
-        paddingTop: 8,
-        opacity: uiOpacity,
-      }}
-    >
-      <View className="flex-row items-center justify-center relative min-h-[44px]">
-        {/* Left: Settings Button */}
-        <TouchableOpacity
-          onPress={() => setSettingsModalVisible(true)}
-          className="absolute left-0 w-10 h-10 items-center justify-center"
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <MaterialCommunityIcons name="cog-outline" size={26} color="#64748B" />
-        </TouchableOpacity>
-
-        {/* Center: Counter Component */}
-        <View className="flex-row items-center bg-gray-100 rounded-full border border-gray-200 px-1.5 py-1">
+      <Animated.View
+        pointerEvents={isUiVisible ? 'auto' : 'none'}
+        className="absolute bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 shadow-lg px-4"
+        style={{
+          paddingBottom: insets.bottom || 12,
+          paddingTop: 8,
+          opacity: uiOpacity,
+        }}
+      >
+        <View className="flex-row items-center justify-center relative min-h-[52px]">
+          {/* Left: Settings Button */}
           <TouchableOpacity
-            onPress={() => setCounterValue((prev) => Math.max(0, prev - 1))}
-            className="w-10 h-10 rounded-full bg-white items-center justify-center shadow-xs active:bg-gray-50"
+            onPress={() => setSettingsModalVisible(true)}
+            className="absolute left-0 w-12 h-12 items-center justify-center"
             activeOpacity={0.7}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <MaterialCommunityIcons name="minus" size={20} color="#0F766E" />
+            <MaterialCommunityIcons name="cog-outline" size={28} color="#64748B" />
           </TouchableOpacity>
 
-          <Text className="px-4 font-bold text-base text-teal-900 min-w-[44px] text-center">
-            {counterValue}
-          </Text>
+          {/* Center: Enlarged Counter Component with Haptics */}
+          <View className="flex-row items-center bg-gray-100 rounded-full border border-gray-200 px-2 py-1.5 min-w-[200px] justify-between">
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic();
+                setCounterValue((prev) => Math.max(0, prev - 1));
+              }}
+              className="w-12 h-12 rounded-full bg-white items-center justify-center shadow-xs active:bg-gray-50"
+              activeOpacity={0.7}
+            >
+              <MaterialCommunityIcons name="minus" size={24} color="#0F766E" />
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => setCounterValue((prev) => prev + 1)}
-            className="w-10 h-10 rounded-full bg-white items-center justify-center shadow-xs active:bg-gray-50"
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="plus" size={20} color="#0F766E" />
-          </TouchableOpacity>
+            <Text className="px-6 font-bold text-xl text-teal-900 min-w-[56px] text-center">
+              {counterValue}
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic();
+                setCounterValue((prev) => prev + 1);
+              }}
+              className="w-12 h-12 rounded-full bg-white items-center justify-center shadow-xs active:bg-gray-50"
+              activeOpacity={0.7}
+            >
+              <MaterialCommunityIcons name="plus" size={24} color="#0F766E" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Right: Reset Button */}
+          {counterValue > 0 && (
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic();
+                setCounterValue(0);
+              }}
+              className="absolute right-0 px-3.5 py-2 rounded-full bg-gray-100 border border-gray-200"
+              activeOpacity={0.7}
+            >
+              <Text className="text-xs font-semibold text-gray-600">Reset</Text>
+            </TouchableOpacity>
+          )}
         </View>
-
-        {/* Right: Reset Button */}
-        {counterValue > 0 && (
-          <TouchableOpacity
-            onPress={() => setCounterValue(0)}
-            className="absolute right-0 px-3 py-1.5 rounded-full bg-gray-100 border border-gray-200"
-            activeOpacity={0.7}
-          >
-            <Text className="text-xs font-semibold text-gray-600">Reset</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-    </Animated.View>
-  );
+      </Animated.View>
+    );
 
   const SettingsModal = useMemo(() => {
     const SPEED_OPTIONS = [
@@ -880,8 +889,8 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
                 </Text>
                 <Slider
                   style={{ width: '100%', height: 36 }}
-                  minimumValue={20}
-                  maximumValue={26}
+                  minimumValue={24}
+                  maximumValue={30}
                   step={1}
                   value={fontSize}
                   onValueChange={(value) => setFontSize(value)}
