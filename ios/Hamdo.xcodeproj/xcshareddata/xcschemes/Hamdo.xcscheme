@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-               BuildableName = "Hamdoapp.app"
-               BlueprintName = "Hamdoapp"
-               ReferencedContainer = "container:Hamdoapp.xcodeproj">
+               BuildableName = "Hamdo.app"
+               BlueprintName = "Hamdo"
+               ReferencedContainer = "container:Hamdo.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,9 +33,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "00E356ED1AD99517003FC87E"
-               BuildableName = "HamdoappTests.xctest"
-               BlueprintName = "HamdoappTests"
-               ReferencedContainer = "container:Hamdoapp.xcodeproj">
+               BuildableName = "HamdoTests.xctest"
+               BlueprintName = "HamdoTests"
+               ReferencedContainer = "container:Hamdo.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -55,9 +55,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "Hamdoapp.app"
-            BlueprintName = "Hamdoapp"
-            ReferencedContainer = "container:Hamdoapp.xcodeproj">
+            BuildableName = "Hamdo.app"
+            BlueprintName = "Hamdo"
+            ReferencedContainer = "container:Hamdo.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -72,9 +72,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "Hamdoapp.app"
-            BlueprintName = "Hamdoapp"
-            ReferencedContainer = "container:Hamdoapp.xcodeproj">
+            BuildableName = "Hamdo.app"
+            BlueprintName = "Hamdo"
+            ReferencedContainer = "container:Hamdo.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
