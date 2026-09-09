@@ -11,7 +11,7 @@ import {
   Animated,
 } from "react-native";
 import { LinearGradient } from "react-native-linear-gradient";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useIsFocused } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
@@ -68,6 +68,7 @@ type NavState =
   | { type: "kitabList"; category: CategoryItem };
 
 export default function KitabHomeScreen() {
+  const isFocused = useIsFocused();
   const navigation = useNavigation<any>();
   const [searchQuery, setSearchQuery] = useState("");
   const [navStack, setNavStack] = useState<NavState[]>([{ type: "grid" }]);
@@ -450,6 +451,7 @@ export default function KitabHomeScreen() {
                                 </Text>
                               </View>
                               <KitabListContainer
+                                key={`${state.category.categoryKey}-${isFocused}`}
                                 categoryKey={state.category.categoryKey}
                                 categoryTitle={state.category.title}
                                 searchQuery=""

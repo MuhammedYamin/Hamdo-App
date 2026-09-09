@@ -10,7 +10,6 @@ import {
   Pressable,
   StatusBar,
   useColorScheme,
-  LayoutAnimation,
   UIManager
 } from 'react-native';
 import PagerView from 'react-native-pager-view';
@@ -26,6 +25,7 @@ import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityI
 import Slider from '@react-native-community/slider';
 import { getSurahInfoByPage } from '../../../../services/surahPageMapping';
 import { AyahAudioPlayerModal } from '../../../../components/AyahAudioPlayerModal';
+import { SystemBars } from 'react-native-edge-to-edge';
 
 // Constants and configuration
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -99,18 +99,15 @@ const toArabicNumber = (num: number) => {
 const HEADER_HEIGHT = 50;
 const FOOTER_HEIGHT = 50;
 
-// Get surah header character for display
 const getSurahHeaderCharacter = (surahNumber: number): string => {
   if (!surahNumber || surahNumber < 1 || surahNumber > 114) return '';
   return `surah${String(surahNumber).padStart(3, '0')}`;
 };
 
-// Get base URL for platform-specific asset loading
 const getBaseUrl = (): string => {
   return Platform.OS === 'android' ? 'file:///android_asset/' : '';
 };
 
-// Clean verse text by removing Bismillah from first ayah
 const cleanVerseText = (text: string, isFirstAyah: boolean): string => {
   let cleaned = text ? text.trim() : '';
   if (isFirstAyah) {
@@ -133,7 +130,9 @@ const cleanVerseText = (text: string, isFirstAyah: boolean): string => {
     .trim();
 };
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+const isFabric = (globalThis as any).nativeFabricUIManager != null;
+
+if (Platform.OS === 'android' && !isFabric && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
@@ -248,32 +247,30 @@ const INJECTED_LONG_PRESS_JS = `
 `;
 
 
-// MushafPage component - displays a single page of Quran
 const MushafPage = React.memo(({
   pageNum,
   verses,
   onToggleUi,
   onAyahLongPress,
-  fontSize = 20,
+  fontSize = 26,
   theme = 'light',
   isUiVisible,
 }: MushafPageProps) => {
   const insets = useSafeAreaInsets();
   const webViewRef = useRef<React.ElementRef<typeof WebView>>(null);
 
-  // Calculate dynamic padding targets
     const paddingTopWithUi = (insets.top || 0) + HEADER_HEIGHT + 16;
     const paddingTopNoUi = (insets.top || 0) + 16;
 
     const paddingBottomWithUi = (insets.bottom || 0) + FOOTER_HEIGHT + 24;
     const paddingBottomNoUi = (insets.bottom || 0) + 20;
 
-    // Direct Web injection when UI Visibility toggles
       useEffect(() => {
         if (!webViewRef.current) return;
 
         const targetTop = isUiVisible ? paddingTopWithUi : paddingTopNoUi;
         const targetBottom = isUiVisible ? paddingBottomWithUi : paddingBottomNoUi;
+        const badgeFontSize = Math.max(12, Math.round(fontSize * 0.85));
 
         const script = `
           (function() {
@@ -281,12 +278,21 @@ const MushafPage = React.memo(({
               document.body.style.paddingTop = '${targetTop}px';
               document.body.style.paddingBottom = '${targetBottom}px';
             }
+            const textElements = document.querySelectorAll('.mushaf-text');
+                    textElements.forEach(el => {
+                      el.style.fontSize = '${fontSize}px';
+                    });
+
+                    const badgeElements = document.querySelectorAll('.ayah-badge');
+                    badgeElements.forEach(el => {
+                      el.style.fontSize = '${badgeFontSize}px';
+                    });
           })();
           true;
         `;
 
         webViewRef.current.injectJavaScript(script);
-      }, [isUiVisible, paddingTopWithUi, paddingTopNoUi, paddingBottomWithUi, paddingBottomNoUi]);
+      }, [isUiVisible, paddingTopWithUi, paddingTopNoUi, paddingBottomWithUi, paddingBottomNoUi, fontSize]);
 
       const initialPaddingTop = isUiVisible ? paddingTopWithUi : paddingTopNoUi;
       const initialPaddingBottom = isUiVisible ? paddingBottomWithUi : paddingBottomNoUi;
@@ -380,35 +386,34 @@ const MushafPage = React.memo(({
 
         html {
           height: 100%;
-                  overflow-y: auto;
-                  -webkit-overflow-scrolling: touch;
-                }
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+        }
 
-                body {
-                          margin: 0;
-                          padding-top: ${initialPaddingTop}px;
-                          padding-bottom: ${initialPaddingBottom}px;
-                          padding-left: 16px;
-                          padding-right: 16px;
-                          background-color: ${bgColor};
-                          font-family: 'UthmanicFont', sans-serif;
-                          direction: rtl;
-                          display: flex;
-                          flex-direction: column;
-                          justify-content: center;
-                          min-height: 100%;
-                          box-sizing: border-box;
-                          transition: padding 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                          -webkit-font-smoothing: antialiased;
-                        }
+        body {
+            margin: 0;
+            padding-top: ${initialPaddingTop}px;
+            padding-bottom: ${initialPaddingBottom}px;
+            padding-left: 16px;
+            padding-right: 16px;
+            background-color: ${bgColor};
+            font-family: 'UthmanicFont', sans-serif;
+            direction: rtl;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 100%;
+            box-sizing: border-box;
+            transition: padding 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            -webkit-font-smoothing: antialiased
+            }
 
-
-                        .surah-container {
-                                  margin-bottom: 0px;
-                                  width: 100%;
-                                  padding-top: 8px;
-                                  padding-bottom: 8px;
-                                }
+            .surah-container {
+            margin-bottom: 0px;
+            width: 100%;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            }
 
         .surah-header-frame {
           text-align: center;
@@ -509,7 +514,7 @@ const MushafPage = React.memo(({
     <View className={`flex-1 ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
       <WebView
         ref={webViewRef}
-        key={`webview-page-${pageNum}-${fontSize}-${theme}`}
+        key={`webview-page-${pageNum}-${theme}`}
         originWhitelist={['*']}
         source={{
           html: htmlContent,
@@ -562,7 +567,7 @@ const THEME_OPTIONS = [
   { label: 'System Default', value: 'system' },
 ];
 
-export const EnhancedQuranFooter = ({
+export const Footer = ({
   isUiVisible,
   sliderValue,
   setSliderValue,
@@ -579,8 +584,8 @@ export const EnhancedQuranFooter = ({
 }: any) => {
   const [isScrubbing, setIsScrubbing] = useState(false);
   const isRevertEnabled = previousPage !== null;
-
-  // Get Surah info dynamically based on current slider page
+  const isButtonNav = (insets.bottom || 0) > 35;
+  const bottomInsetPadding = isButtonNav ? 6 : (insets.bottom || 0);
   const currentSurah = getSurahInfoByPage(Math.round(sliderValue));
 
   return (
@@ -588,8 +593,7 @@ export const EnhancedQuranFooter = ({
       pointerEvents={isUiVisible ? 'auto' : 'none'}
       className={`absolute bottom-0 left-0 right-0 z-50 flex-col px-3 border-t ${containerBg} ${borderBg}`}
       style={{
-        height: FOOTER_HEIGHT + (insets.bottom || 0) + 16,
-        paddingBottom: (insets.bottom || 8) + 8,
+        paddingBottom: bottomInsetPadding + 8,
         paddingTop: 8,
         opacity: uiOpacity,
       }}
@@ -611,83 +615,82 @@ export const EnhancedQuranFooter = ({
 
       {/* TOP ROW: SETTINGS + [SLIDER BOX] + REVERT */}
       <View className="flex-row items-center justify-between">
-
-              <TouchableOpacity
-                onPress={() => setSettingsModalVisible(true)}
-                className="p-1 z-10"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <MaterialCommunityIcons name="cog" size={22} color={iconColor} />
+        <TouchableOpacity
+          onPress={() => setSettingsModalVisible(true)}
+          className="p-1 z-10"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <MaterialCommunityIcons name="cog" size={22} color={iconColor} />
         </TouchableOpacity>
 
-              <View className="flex-1 flex-row items-center justify-center mx-1">
-                <TouchableOpacity
-                  onPress={() => handlePageJump(Math.min(TOTAL_MUSHAF_PAGES, sliderValue + 1))}
-                  className="z-10 p-0 -mr-3"
-                  hitSlop={{ top: 10, bottom: 10, left: 4, right: 0 }}
-                >
-                  <MaterialCommunityIcons
-                    name="chevron-left"
-                    size={28}
-                    color={isDark ? '#94A3B8' : '#64748B'}
-                  />
-                </TouchableOpacity>
-                <View className="flex-1 justify-center">
-                  <Slider
-                    style={{ width: '100%', height: 36 }}
-                    minimumValue={1}
-                    maximumValue={TOTAL_MUSHAF_PAGES}
-                    step={1}
-                    inverted={true}
-                    value={sliderValue}
-                    onValueChange={(val) => {
-                      if (!isScrubbing) setIsScrubbing(true);
-                      setSliderValue(val);
-                    }}
-                    onSlidingComplete={(val) => {
-                      setIsScrubbing(false);
-                      handlePageJump(val);
-                    }}
-                    minimumTrackTintColor="#0F766E"
-                    maximumTrackTintColor={isDark ? '#334155' : '#CBD5E1'}
-                    thumbTintColor="#0F766E"
-                  />
-                </View>
+        <View className="flex-1 flex-row items-center justify-center mx-1">
+          <TouchableOpacity
+            onPress={() => handlePageJump(Math.min(TOTAL_MUSHAF_PAGES, sliderValue + 1))}
+            className="z-10 p-0 -mr-3"
+            hitSlop={{ top: 10, bottom: 10, left: 4, right: 0 }}
+          >
+            <MaterialCommunityIcons
+              name="chevron-left"
+              size={28}
+              color={isDark ? '#94A3B8' : '#64748B'}
+            />
+          </TouchableOpacity>
+          <View className="flex-1 justify-center">
+            <Slider
+              style={{ width: '100%', height: 36 }}
+              minimumValue={1}
+              maximumValue={TOTAL_MUSHAF_PAGES}
+              step={1}
+              inverted={true}
+              value={sliderValue}
+              onValueChange={(val) => {
+                if (!isScrubbing) setIsScrubbing(true);
+                setSliderValue(val);
+              }}
+              onSlidingComplete={(val) => {
+                setIsScrubbing(false);
+                handlePageJump(val);
+              }}
+              minimumTrackTintColor="#0F766E"
+              maximumTrackTintColor={isDark ? '#334155' : '#CBD5E1'}
+              thumbTintColor="#0F766E"
+            />
+          </View>
 
-                <TouchableOpacity
-                  onPress={() => handlePageJump(Math.max(1, sliderValue - 1))}
-                  className="z-10 p-0 -ml-3"
-                  hitSlop={{ top: 10, bottom: 10, left: 0, right: 4 }}
-                >
-                  <MaterialCommunityIcons
-                    name="chevron-right"
-                    size={28}
-                    color={isDark ? '#94A3B8' : '#64748B'}
-                  />
-                </TouchableOpacity>
-              </View>
+          <TouchableOpacity
+            onPress={() => handlePageJump(Math.max(1, sliderValue - 1))}
+            className="z-10 p-0 -ml-3"
+            hitSlop={{ top: 10, bottom: 10, left: 0, right: 4 }}
+          >
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={28}
+              color={isDark ? '#94A3B8' : '#64748B'}
+            />
+          </TouchableOpacity>
+        </View>
 
-              <TouchableOpacity
-                onPress={handleRevertPage}
-                disabled={!isRevertEnabled}
-                className={`p-1.5 rounded-full z-10 ${
-                  isRevertEnabled ? 'bg-teal-700 opacity-100' : 'bg-transparent opacity-30'
-                }`}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <MaterialCommunityIcons
-                  name="undo-variant"
-                  size={20}
-                  color={
-                    isRevertEnabled
-                      ? '#FFFFFF'
-                      : isDark
-                      ? '#64748B'
-                      : '#94A3B8'
-                  }
-                />
-              </TouchableOpacity>
-            </View>
+        <TouchableOpacity
+          onPress={handleRevertPage}
+          disabled={!isRevertEnabled}
+          className={`p-1.5 rounded-full z-10 ${
+            isRevertEnabled ? 'bg-teal-700 opacity-100' : 'bg-transparent opacity-30'
+          }`}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <MaterialCommunityIcons
+            name="undo-variant"
+            size={20}
+            color={
+              isRevertEnabled
+                ? '#FFFFFF'
+                : isDark
+                ? '#64748B'
+                : '#94A3B8'
+            }
+          />
+        </TouchableOpacity>
+      </View>
 
       {/* BOTTOM ROW: CENTERED PAGE NUMBER */}
       <View className="items-center mt-1">
@@ -698,7 +701,6 @@ export const EnhancedQuranFooter = ({
     </Animated.View>
   );
 };
-
 // Main QuranReaderScreen component
 const EMPTY_VERSES: ReaderAyah[] = [];
 
@@ -747,8 +749,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
   const textColor = isDark ? 'text-slate-100' : 'text-slate-900';
   const iconColor = isDark ? '#94A3B8' : '#64748B';
 
-  const topPadding = isUiVisible ? HEADER_HEIGHT + insets.top : insets.top;
-  const bottomPadding = isUiVisible ? FOOTER_HEIGHT + insets.bottom : insets.bottom;
 
   useEffect(() => {
     setSliderValue(currentPageNum);
@@ -795,7 +795,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     [loadedPages]
   );
 
-  // Data Fetching Operations
   const fetchSinglePageData = useCallback(async (pNum: number): Promise<ReaderAyah[]> => {
     if (pageMemoryCache.has(pNum)) {
       return pageMemoryCache.get(pNum)!;
@@ -854,7 +853,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     },
     [currentPageNum, loadWindow]
   );
-
   const handleRevertPage = useCallback(async () => {
     if (previousPage === null) return;
     const pageToReturnTo = previousPage;
@@ -882,8 +880,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     setIsUiVisible((prev) => {
       const nextState = !prev;
       StatusBar.setHidden(!nextState, 'fade');
-
-      // Smooth native fade for header and footer overlays
       Animated.timing(uiOpacity, {
         toValue: nextState ? 1 : 0,
         duration: 200,
@@ -980,59 +976,49 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     }
   }, [currentPageNum]);
 
-  // Active Pager Slots Calculation
-  const activeWindowSlots = useMemo(() => {
-    const prev = currentPageNum > 1 ? currentPageNum - 1 : null;
-    const next = currentPageNum < TOTAL_MUSHAF_PAGES ? currentPageNum + 1 : null;
-    return [prev, currentPageNum, next];
-  }, [currentPageNum]);
-
-  // Scroll State Listener
-  const handlePageScrollStateChanged = useCallback((e: any) => {
-    const state = e.nativeEvent.pageScrollState;
-
-    if (state === 'dragging' || state === 'settling') {
-      isSwipingRef.current = true;
-    } else if (state === 'idle') {
-      isSwipingRef.current = false;
-
-      if (pendingPageRef.current !== null) {
-        const target = pendingPageRef.current;
-        pendingPageRef.current = null;
-        setCurrentPageNum(target);
-        loadWindow(target);
-        pagerRef.current?.setPageWithoutAnimation(1);
+    const activeWindowSlots = useMemo(() => {
+      if (currentPageNum === 1) {
+        return [1, 2, 3];
       }
-    }
-  }, [loadWindow]);
-
-  // Page Selection Listener (Fixed RTL Indexing logic)
-  const handlePageSelected = useCallback(
-    (e: any) => {
-      const pos = e.nativeEvent.position;
-      const [prevPage, centerPage, nextPage] = activeWindowSlots;
-      let newPage = centerPage;
-
-      if (pos === 0 && prevPage !== null) {
-        newPage = prevPage;
-      } else if (pos === 2 && nextPage !== null) {
-        newPage = nextPage;
+      if (currentPageNum === TOTAL_MUSHAF_PAGES) {
+        return [TOTAL_MUSHAF_PAGES - 2, TOTAL_MUSHAF_PAGES - 1, TOTAL_MUSHAF_PAGES];
       }
+      return [currentPageNum - 1, currentPageNum, currentPageNum + 1];
+    }, [currentPageNum]);
 
-      if (newPage !== currentPageNum) {
+    const displayPages = useMemo(() => {
+      return [...activeWindowSlots].reverse();
+    }, [activeWindowSlots]);
+
+    const initialPageIndex = useMemo(() => {
+      const idx = displayPages.indexOf(currentPageNum);
+      return idx !== -1 ? idx : 1;
+    }, [currentPageNum, displayPages]);
+
+    useEffect(() => {
+      if (loadWindow) {
+        loadWindow(currentPageNum);
+      }
+    }, [currentPageNum, loadWindow]);
+
+  const handlePageSelected = (position: number) => {
+      const targetPageNum = displayPages[position];
+
+      if (targetPageNum && targetPageNum !== currentPageNum) {
         if (isSwipingRef.current) {
-          pendingPageRef.current = newPage;
+          pendingPageRef.current = targetPageNum;
         } else {
-          setCurrentPageNum(newPage);
-          loadWindow(newPage);
-          pagerRef.current?.setPageWithoutAnimation(1);
+          setCurrentPageNum(targetPageNum);
+
+          let newTargetIndex = 1;
+          if (targetPageNum === 1) newTargetIndex = 2;
+          if (targetPageNum === TOTAL_MUSHAF_PAGES) newTargetIndex = 0;
+
+          pagerRef.current?.setPageWithoutAnimation(newTargetIndex);
         }
       }
-    },
-    [activeWindowSlots, currentPageNum, loadWindow]
-  );
+    };
 
-  // Render Reader Settings Modal
   const SettingsModal = useMemo(() => {
     return (
       <Modal
@@ -1042,6 +1028,8 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
         statusBarTranslucent={true}
         onRequestClose={() => setSettingsModalVisible(false)}
       >
+        <SystemBars style={isDark ? 'light' : 'dark'} />
+
         <Pressable
           className="flex-1 justify-end bg-black/50"
           onPress={() => setSettingsModalVisible(false)}
@@ -1061,7 +1049,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
               }`}
             >
               <Text
-                variant='bold'
+                variant="bold"
                 className={`text-lg ${
                   isDark ? 'text-slate-100' : 'text-gray-800'
                 }`}
@@ -1085,8 +1073,8 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
             <View className="px-6 pt-5 pb-2">
               <View className="mb-2">
                 <Text
-                  variant='semibold'
-                  className={`text-sm  mb-1 ${
+                  variant="semibold"
+                  className={`text-sm mb-1 ${
                     isDark ? 'text-slate-200' : 'text-gray-700'
                   }`}
                 >
@@ -1094,13 +1082,15 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
                 </Text>
                 <Slider
                   style={{ width: '100%', height: 36 }}
-                  minimumValue={14}
-                  maximumValue={36}
-                  step={1}
+                  minimumValue={24}
+                  maximumValue={30}
+                  step={0.1}
                   value={fontSize}
                   onValueChange={(value) => {
-                    setFontSize(value);
-                    saveReaderFontSize(value);
+                    setFontSize(Number(value.toFixed(1)));
+                  }}
+                  onSlidingComplete={(value) => {
+                    saveReaderFontSize(Number(value.toFixed(1)));
                   }}
                   minimumTrackTintColor="#0F766E"
                   maximumTrackTintColor={isDark ? '#334155' : '#CBD5E1'}
@@ -1108,11 +1098,11 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
                 />
               </View>
 
-              {/* 2. Theme Selection */}
+              {/* Theme Selection */}
               <View className="mb-2">
                 <Text
-                  variant='semibold'
-                  className={`text-sm  mb-2.5 ${
+                  variant="semibold"
+                  className={`text-sm mb-2.5 ${
                     isDark ? 'text-slate-200' : 'text-gray-700'
                   }`}
                 >
@@ -1135,12 +1125,12 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
                         }`}
                       >
                         <Text
-                          variant='medium'
+                          variant="medium"
                           className={`text-xs ${
                             isSelected
-                              ? 'text-teal-700 '
+                              ? 'text-teal-700'
                               : isDark
-                              ? 'text-slate-300 '
+                              ? 'text-slate-300'
                               : 'text-gray-600'
                           }`}
                         >
@@ -1157,6 +1147,9 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
       </Modal>
     );
   }, [settingsModalVisible, fontSize, theme, isDark, insets.bottom]);
+
+
+
   if (loading) {
     return (
       <SafeAreaView
@@ -1174,11 +1167,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
       className={`flex-1 ${containerBg}`}
       style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
     >
-      <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor="transparent"
-        translucent
-      />
+      <SystemBars style={isDark ? 'light' : 'dark'} />
 
       {/* QURAN HEADER */}
       <Animated.View
@@ -1187,7 +1176,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
         style={{
           paddingTop: insets.top,
           height: HEADER_HEIGHT + insets.top,
-          opacity: uiOpacity, // Added smooth fade opacity
+          opacity: uiOpacity,
         }}
       >
         {/* Back Action */}
@@ -1247,53 +1236,70 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
       </Animated.View>
 
       {/* RTL PAGER VIEW WITH MUSHAF PAGES */}
-      <View className="flex-1">
-        <PagerView
-          ref={pagerRef}
-          style={{ flex: 1 }}
-          initialPage={1}
-          offscreenPageLimit={1}
-          layoutDirection="rtl"
-          onPageSelected={handlePageSelected}
-          onPageScrollStateChanged={handlePageScrollStateChanged}
-          pageMargin={0}
-        >
-          {activeWindowSlots.map((pNum, index) => {
-            const pageVerses = pNum ? loadedPages[pNum] || EMPTY_VERSES : EMPTY_VERSES;
-            const keyString = pNum ? `page-${pNum}` : `empty-${index}`;
+      <View style={{ flex: 1, width: '100%', height: '100%' }}>
+            <PagerView
+              ref={pagerRef}
+              style={{ flex: 1, width: '100%', height: '100%' }}
+              initialPage={initialPageIndex}
+              offscreenPageLimit={1}
+              layoutDirection="ltr"
+              onPageScrollStateChanged={(e) => {
+                if (e.nativeEvent.pageScrollState === 'idle') {
+                  isSwipingRef.current = false;
+                  if (pendingPageRef.current !== null) {
+                    const pending = pendingPageRef.current;
+                    pendingPageRef.current = null;
 
-            return (
-              <View
-                key={keyString}
-                className="flex-1"
-                style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
-              >
-                {pNum ? (
-                  <MushafPage
-                    pageNum={pNum}
-                    verses={pageVerses}
-                    onToggleUi={toggleUi}
-                    onAyahLongPress={(payload) => handleAyahLongPress(pNum, payload)}
-                    fontSize={fontSize}
-                    theme={theme}
-                    isUiVisible={isUiVisible}
-                  />
-                ) : (
+                    setCurrentPageNum(pending);
+
+                    let newTargetIndex = 1;
+                    if (pending === 1) newTargetIndex = 2;
+                    if (pending === TOTAL_MUSHAF_PAGES) newTargetIndex = 0;
+
+                    pagerRef.current?.setPageWithoutAnimation(newTargetIndex);
+                  }
+                } else {
+                  isSwipingRef.current = true;
+                }
+              }}
+              onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
+            >
+              {displayPages.map((pNum) => {
+                const pageVerses = loadedPages?.[pNum];
+
+                return (
                   <View
-                    className="flex-1 items-center justify-center"
-                    style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
+                    key={`mushaf-page-${pNum}`}
+                    style={{
+                      flex: 1,
+                      width: '100%',
+                      height: '100%',
+                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    }}
                   >
-                    <ActivityIndicator size="small" color="#0F766E" />
+                    {pageVerses ? (
+                      <MushafPage
+                        pageNum={pNum}
+                        verses={pageVerses}
+                        onToggleUi={toggleUi}
+                        onAyahLongPress={(payload: any) => handleAyahLongPress(pNum, payload)}
+                        fontSize={fontSize}
+                        theme={theme}
+                        isUiVisible={isUiVisible}
+                      />
+                    ) : (
+                      <View className="flex-1 items-center justify-center">
+                        <ActivityIndicator size="small" color="#0F766E" />
+                      </View>
+                    )}
                   </View>
-                )}
-              </View>
-            );
-          })}
-        </PagerView>
-      </View>
+                );
+              })}
+            </PagerView>
+          </View>
 
       {/* FOOTER */}
-      <EnhancedQuranFooter
+      <Footer
         isUiVisible={isUiVisible}
         toggleUi={toggleUi}
         sliderValue={sliderValue}

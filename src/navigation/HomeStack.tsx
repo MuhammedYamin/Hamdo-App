@@ -21,6 +21,7 @@ export default function HomeStack() {
         headerShown: false,
         headerShadowVisible: false,
         animation: 'slide_from_right',
+        orientation: 'portrait',
       }}
     >
       <Stack.Screen

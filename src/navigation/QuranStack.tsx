@@ -15,10 +15,15 @@ export default function QuranStack() {
       screenOptions={{
         headerShown: false,
         animation: 'slide_from_right',
+        orientation: 'portrait',
       }}
     >
       <Stack.Screen name="QuranHome" component={QuranHomeScreen} />
-      <Stack.Screen name="QuranReader" component={QuranReaderScreen} />
+      <Stack.Screen name="QuranReader" component={QuranReaderScreen}
+      options={{
+                orientation: 'all',
+              }}
+      />
       <Stack.Screen name="AudioPlayer" component={AudioPlayerScreen}
       options={{
           headerShown: false,

@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "react-native-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import Text from "../../../../components/TextWrapper";
@@ -33,6 +33,8 @@ const BG_IMAGE = require("../../../../../assets/images/ziker_bg.webp");
 const QURAN_HEADER_ICON = require("../../../../../assets/images/icons/quran-kareem.webp");
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window");
+
+const INITIAL_CONTAINER_WIDTH = SCREEN_WIDTH - 72;
 
 type TabType = "Surah" | "Juz" | "Audio" | "Saved";
 
@@ -84,10 +86,13 @@ export default function QuranHomeScreen() {
   // Scroll tracking & tab indicator
   const horizontalPagerRef = useRef<FlatList>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
-  const [containerWidth, setContainerWidth] = useState(0);
+  const [containerWidth, setContainerWidth] = useState(INITIAL_CONTAINER_WIDTH);
+  const [isMeasured, setIsMeasured] = useState(false);
   const tabWidth = containerWidth > 0 ? (containerWidth - 8) / TABS.length : 0;
   const currentScrollXRef = useRef(0);
   const currentTabIndexRef = useRef(0); // defaults to Surah
+
+
 
   // Interpolate scroll position to indicator position (always used)
   const scrollTabPositionX = useMemo(() => {
@@ -362,7 +367,13 @@ export default function QuranHomeScreen() {
 
                 {/* Tabs Indicator Bar */}
                 <View
-                  onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
+                  onLayout={(e) => {
+                      const measuredWidth = e.nativeEvent.layout.width;
+                      if (measuredWidth > 0) {
+                        setContainerWidth(measuredWidth);
+                        setIsMeasured(true);
+                      }
+                    }}
                   style={{
                     flexDirection: "row",
                     backgroundColor: "#F3F4F6",
@@ -422,12 +433,13 @@ export default function QuranHomeScreen() {
                         elevation: 3,
                         overflow: "hidden",
                         zIndex: 2,
+                        opacity: isMeasured ? 1 : 0,
                       }}
                     >
                       <Animated.View
                         style={{
                           flexDirection: "row",
-                          width: containerWidth - 8,
+                          width: tabWidth * TABS.length,
                           height: "100%",
                           alignItems: "center",
                           transform: [{ translateX: Animated.multiply(scrollTabPositionX, -1) }],

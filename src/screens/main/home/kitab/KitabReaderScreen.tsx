@@ -1,13 +1,32 @@
 import React, { useMemo, useState, useCallback, useRef, useEffect } from 'react';
-import { View, TouchableOpacity, Animated, Platform, Modal, Pressable, useColorScheme, StatusBar, FlatList, ScrollView, BackHandler } from 'react-native';
+import {
+  View,
+  TouchableOpacity,
+  Animated,
+  Platform,
+  Modal,
+  Pressable,
+  useColorScheme,
+  StatusBar,
+  BackHandler,
+} from 'react-native';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import { WebView } from 'react-native-webview';
 import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../../../../components/TextWrapper';
 import Slider from '@react-native-community/slider';
+import { SystemBars } from 'react-native-edge-to-edge';
+import {
+  getKitabFontSize,
+  saveKitabFontSize,
+  getFavoriteKitabs,
+  toggleFavoriteKitab,
+  isKitabFavorite,
+} from '../../../../utils/storage';
+
 
 import dataset from '../../../../data/dataset.json';
 
@@ -48,29 +67,30 @@ export const KitabReaderScreen = () => {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
   const systemColorScheme = useColorScheme();
-const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebView>(null);
 
-  const [fontSize, setFontSize] = useState<number>(28);
+  const [fontSize, setFontSize] = useState<number>(() => getKitabFontSize());
 
   const routeParams = route.params || {};
   const kitabId = routeParams.kitabId || routeParams.itemId;
+  const { title } = route.params;
+
 
   const fontScale = useMemo(() => (fontSize / 20).toFixed(2), [fontSize]);
   const [counterValue, setCounterValue] = useState<number>(0);
   const insets = useSafeAreaInsets();
+  const { width, height } = useSafeAreaFrame();
+  const isLandscape = width > height;
+  const headerTopInset = isLandscape ? 20 : insets.top;
 
   // Animated values and visibility states
   const uiOpacity = useRef(new Animated.Value(1)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const [isUiVisible, setIsUiVisible] = useState(true);
-  const [isFavorite, setIsFavorite] = useState(false);
+  const [isFavorite, setIsFavorite] = useState<boolean>(() => isKitabFavorite(kitabId));
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState<number>(0); // Default Off
-  const [isUserInteracting, setIsUserInteracting] = useState<boolean>(false);
-const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
 
-  const scrollViewRef = useRef<ScrollView | FlatList>(null);
-  const scrollOffsetRef = useRef<number>(0);
   const resumeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const HEADER_HEIGHT = 55;
   const [theme, setTheme] = useState('system');
@@ -121,9 +141,18 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
     }).start();
   }, [isUiVisible, uiOpacity, triggerHaptic]);
 
+  useEffect(() => {
+    setIsFavorite(isKitabFavorite(kitabId));
+  }, [kitabId]);
+
+
   const handleToggleFavorite = () => {
     triggerHaptic();
-    setIsFavorite((prev) => !prev);
+    const newFavoriteState = toggleFavoriteKitab({
+      kitabId: kitabId,
+      kitabTitle: title || kitabId,
+    });
+    setIsFavorite(newFavoriteState);
     Animated.sequence([
       Animated.timing(scaleAnim, { toValue: 1.2, duration: 100, useNativeDriver: true }),
       Animated.timing(scaleAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
@@ -139,7 +168,7 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
       (dataset as any)?.items ||
       (typeof dataset === 'object' ? Object.values(dataset).flat() : [])
     );
-  }, [dataset]); // Added missing dependency
+  }, [dataset]);
 
   const selectedKitab = useMemo(() => {
     if (!kitabId || !Array.isArray(rawList)) return null;
@@ -204,6 +233,10 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
         const itemType = String(item.type || '').toLowerCase();
         const itemId = String(item.id || item.kitabId || item.data?.id || '').toLowerCase();
         const itemCategory = String(item.category || item.data?.category || '').toLowerCase();
+        const ARABIC_MALAYALAM_EXCEPTIONS = [
+          'kundoor_ustad_baith',
+          // 'another_arabic_malayalam_item_id'
+        ];
 
         const itemIsMala =
           Boolean(kitabId?.toLowerCase().includes('mala')) ||
@@ -212,7 +245,10 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
           item.data?.isMala === true ||
           itemId.includes('mala') ||
           itemType.includes('mala') ||
-          itemCategory.includes('mala');
+          itemCategory.includes('mala') ||
+            ARABIC_MALAYALAM_EXCEPTIONS.some(
+              (id) => itemId.includes(id) || activeKitabId.includes(id)
+            );
 
         if (
           item.type === 'widget' ||
@@ -227,6 +263,8 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
             </div>
           `;
         }
+
+
 
         const rawCount =
           item.data?.count ||
@@ -363,17 +401,14 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
             -webkit-tap-highlight-color: transparent;
           }
 
-          /* GLOBAL ARABIC JOINING RULES */
           body, p, div, span {
             font-family: 'TestMalaFont', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             direction: rtl;
 
-            /* Force WebKit to enable complex script shaping */
             text-rendering: optimizeLegibility;
             font-feature-settings: "liga" 1, "mset" 1, "calt" 1;
             -webkit-font-feature-settings: "liga" 1, "mset" 1, "calt" 1;
 
-            /* Prevent character spacing from detaching script joins */
             letter-spacing: normal !important;
             word-spacing: normal !important;
           }
@@ -382,7 +417,10 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
             background-color: #FAFBF9;
             color: #111827;
             margin: 0;
-            padding: ${HEADER_HEIGHT + insets.top + 10}px 16px ${insets.bottom + 50}px 16px;
+            padding-top: calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px) + 10px);
+            padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+            padding-left: 16px;
+            padding-right: 16px;
             font-size: ${fontSize}px;
             line-height: 1.8;
             text-align: right;
@@ -443,8 +481,9 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
 
           .baith-odd {
             background-color: #F2F7F3;
-            padding-right: clamp(2px, calc(28vw - (var(--font-scale, 1) - 1) * 20vw), 80px);
+            padding-right: max(2px, calc(22vw / var(--font-scale, 1)));
             padding-left: 14px;
+            transition: padding-right 0.15s ease-out;
           }
 
           .baith-even {
@@ -532,8 +571,9 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
 
           .mala-odd {
             background-color: #F2F7F3;
-            padding-right: clamp(2px, calc(28vw - (var(--font-scale, 1) - 1) * 20vw), 80px);
+            padding-right: max(8px, calc(22vw / var(--font-scale, 1)));
             padding-left: 14px;
+            transition: padding-right 0.15s ease-out;
           }
 
           .mala-even {
@@ -694,7 +734,7 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
       </body>
       </html>
     `;
-  }, [htmlContent, insets.top]);
+  }, [htmlContent]);
 
 
   const onWebViewMessage = (event: any) => {
@@ -714,8 +754,8 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
       pointerEvents={isUiVisible ? 'auto' : 'none'}
       className="absolute top-0 left-0 right-0 z-50 flex-row items-center justify-between border-b border-gray-200 bg-white px-4"
       style={{
-        paddingTop: insets.top,
-        height: HEADER_HEIGHT + insets.top,
+        paddingTop: headerTopInset,
+        height: HEADER_HEIGHT + headerTopInset,
         opacity: uiOpacity,
       }}
     >
@@ -763,19 +803,28 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
           <MaterialCommunityIcons
             name={isFavorite ? 'star' : 'star-outline'}
             size={28}
-            color={isFavorite ? '#EAB308' : '#64748B'} // Amber/Yellow when active
+            color={isFavorite ? '#EAB308' : isDark ? '#94A3B8' : '#64748B'} // Dynamic color support for dark mode
           />
         </Animated.View>
       </TouchableOpacity>
     </Animated.View>
   );
 
-  const renderFooter = () => (
+  const renderFooter = () => {
+    // Check if the bottom inset indicates classic 2/3-button navigation (> 35px)
+    const isButtonNav = insets.bottom > 35;
+
+    // Set 8px cap for button navigation, 20px cap for gesture navigation
+    const bottomPadding = isButtonNav
+      ? (insets.bottom ? Math.min(insets.bottom, 8) : 6)
+      : (insets.bottom ? Math.min(insets.bottom, 20) : 6);
+
+    return (
       <Animated.View
         pointerEvents={isUiVisible ? 'auto' : 'none'}
         className="absolute bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 shadow-lg px-4"
         style={{
-          paddingBottom: insets.bottom || 12,
+          paddingBottom: bottomPadding,
           paddingTop: 8,
           opacity: uiOpacity,
         }}
@@ -836,152 +885,191 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
         </View>
       </Animated.View>
     );
+  };
 
   const SettingsModal = useMemo(() => {
-    const SPEED_OPTIONS = [
-      { label: 'Off', value: 0 },
-      { label: '0.25x', value: 0.25 },
-      { label: '0.5x', value: 0.5 },
-      { label: '0.75x', value: 0.75 },
-      { label: '1x', value: 1 },
-    ];
+      const SPEED_OPTIONS = [
+        { label: 'Off', value: 0 },
+        { label: '0.25x', value: 0.25 },
+        { label: '0.5x', value: 0.5 },
+        { label: '0.75x', value: 0.75 },
+        { label: '1x', value: 1 },
+      ];
 
-    return (
-      <Modal
-        visible={settingsModalVisible}
-        transparent={true}
-        animationType="slide"
-        statusBarTranslucent={true}
-        onRequestClose={() => setSettingsModalVisible(false)}
-      >
-        <Pressable
-          className="flex-1 justify-end bg-black/50"
-          onPress={() => setSettingsModalVisible(false)}
+      return (
+        <Modal
+          visible={settingsModalVisible}
+          transparent={true}
+          animationType="slide"
+          statusBarTranslucent={true}
+          onRequestClose={() => setSettingsModalVisible(false)}
         >
+          <SystemBars style={isDark ? 'light' : 'dark'} />
+
           <Pressable
-            onPress={(e) => e.stopPropagation()}
-            className="rounded-t-3xl bg-white"
-            style={{
-              maxHeight: 480,
-              paddingBottom: (insets.bottom || 16) + 12,
-            }}
+            className="flex-1 justify-end bg-black/50"
+            onPress={() => setSettingsModalVisible(false)}
           >
-            {/* Header */}
-            <View className="flex-row items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100">
-              <Text variant="bold" className="text-lg text-gray-800">
-                Reader Settings
-              </Text>
-              <TouchableOpacity
-                onPress={() => setSettingsModalVisible(false)}
-                className="p-1.5 -mr-1"
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            <Pressable
+              onPress={(e) => e.stopPropagation()}
+              className={`rounded-t-3xl ${isDark ? 'bg-slate-900' : 'bg-white'}`}
+              style={{
+                maxHeight: 480,
+                paddingBottom: (insets.bottom || 16) + 12,
+              }}
+            >
+              {/* Header */}
+              <View
+                className={`flex-row items-center justify-between px-6 pt-5 pb-4 border-b ${
+                  isDark ? 'border-slate-800' : 'border-gray-100'
+                }`}
               >
-                <MaterialCommunityIcons name="close" size={22} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Settings Body */}
-            <View className="px-6 pt-5 pb-2 space-y-6">
-              {/* 1. Font Size */}
-              <View className="mb-2">
-                <Text variant="semibold" className="text-sm text-gray-700 mb-1">
-                  Text Size
-                </Text>
-                <Slider
-                  style={{ width: '100%', height: 36 }}
-                  minimumValue={24}
-                  maximumValue={30}
-                  step={1}
-                  value={fontSize}
-                  onValueChange={(value) => setFontSize(value)}
-                  minimumTrackTintColor="#0F766E"
-                  maximumTrackTintColor="#CBD5E1"
-                  thumbTintColor="#0F766E"
-                />
-              </View>
-
-              {/* 2. Auto Scroll Speed Selection */}
-              <View className="mb-5">
                 <Text
-                  variant="semibold"
-                  className={`text-sm mb-2.5 ${
-                    isDark ? 'text-slate-200' : 'text-gray-700'
+                  variant="bold"
+                  className={`text-lg ${
+                    isDark ? 'text-slate-100' : 'text-gray-800'
                   }`}
                 >
-                  Auto Scroll Speed
+                  Settings
                 </Text>
+                <TouchableOpacity
+                  onPress={() => setSettingsModalVisible(false)}
+                  className="p-1.5 -mr-1"
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={22}
+                    color={isDark ? '#94A3B8' : '#64748B'}
+                  />
+                </TouchableOpacity>
+              </View>
 
-                <View className="flex-row items-center justify-between gap-1.5">
-                  {SPEED_OPTIONS.map((option) => {
-                    const isSelected = scrollSpeed === option.value;
-                    return (
-                      <TouchableOpacity
-                        key={option.value}
-                        onPress={() => setScrollSpeed(option.value)}
-                        activeOpacity={0.7}
-                        className={`flex-1 py-2 rounded-xl items-center justify-center border ${
-                          isSelected
-                            ? 'bg-teal-700 border-teal-700'
-                            : isDark
-                            ? 'border-slate-700 bg-slate-800'
-                            : 'border-gray-200 bg-gray-50'
-                        }`}
-                      >
-                        <Text
-                          className={`text-xs font-bold ${
+              {/* Settings Body */}
+              <View className="px-6 pt-5 pb-2 space-y-6">
+                {/* 1. Font Size */}
+                <View className="mb-2">
+                  <Text
+                    variant="semibold"
+                    className={`text-sm mb-1 ${
+                      isDark ? 'text-slate-200' : 'text-gray-700'
+                    }`}
+                  >
+                    Text Size
+                  </Text>
+                  <Slider
+                    style={{ width: '100%', height: 36 }}
+                    minimumValue={24}
+                    maximumValue={30}
+                    step={0.1}
+                    value={fontSize}
+                    onValueChange={(value) => {
+                      setFontSize(Number(value.toFixed(1)));
+                    }}
+                    onSlidingComplete={(value) => {
+                        const newSize = Number(value.toFixed(1));
+                        setFontSize(newSize);
+                        saveKitabFontSize(newSize);
+                      }}
+                    minimumTrackTintColor="#0F766E"
+                    maximumTrackTintColor={isDark ? '#334155' : '#CBD5E1'}
+                    thumbTintColor="#0F766E"
+                  />
+                </View>
+
+                {/* 2. Auto Scroll Speed Selection */}
+                <View className="mb-5">
+                  <Text
+                    variant="semibold"
+                    className={`text-sm mb-2.5 ${
+                      isDark ? 'text-slate-200' : 'text-gray-700'
+                    }`}
+                  >
+                    Auto Scroll Speed
+                  </Text>
+
+                  <View className="flex-row items-center justify-between gap-1.5">
+                    {SPEED_OPTIONS.map((option) => {
+                      const isSelected = scrollSpeed === option.value;
+                      return (
+                        <TouchableOpacity
+                          key={option.value}
+                          onPress={() => setScrollSpeed(option.value)}
+                          activeOpacity={0.7}
+                          className={`flex-1 py-2 rounded-xl items-center justify-center border ${
                             isSelected
-                              ? 'text-white'
+                              ? 'bg-teal-700 border-teal-700'
                               : isDark
-                              ? 'text-slate-300'
-                              : 'text-gray-700'
+                              ? 'border-slate-700 bg-slate-800'
+                              : 'border-gray-200 bg-gray-50'
                           }`}
                         >
-                          {option.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                          <Text
+                            className={`text-xs font-bold ${
+                              isSelected
+                                ? 'text-white'
+                                : isDark
+                                ? 'text-slate-300'
+                                : 'text-gray-700'
+                            }`}
+                          >
+                            {option.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 </View>
-              </View>
 
-              {/* 3. Theme Selection */}
-              <View className="mb-2">
-                <Text variant="semibold" className="text-sm text-gray-700 mb-2.5">
-                  Theme
-                </Text>
-                <View className="flex-row flex-wrap gap-2.5">
-                  {THEME_OPTIONS.map((themeOption) => {
-                    const isSelected = theme === themeOption.value;
-                    return (
-                      <TouchableOpacity
-                        key={themeOption.value}
-                        onPress={() => setTheme(themeOption.value)}
-                        activeOpacity={0.7}
-                        className={`px-4 py-2 rounded-full border ${
-                          isSelected
-                            ? 'bg-teal-50 border-teal-600'
-                            : 'border-gray-200 bg-white'
-                        }`}
-                      >
-                        <Text
-                          variant="medium"
-                          className={`text-xs ${
-                            isSelected ? 'text-teal-700' : 'text-gray-600'
+                {/* 3. Theme Selection */}
+                <View className="mb-2">
+                  <Text
+                    variant="semibold"
+                    className={`text-sm mb-2.5 ${
+                      isDark ? 'text-slate-200' : 'text-gray-700'
+                    }`}
+                  >
+                    Theme
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2.5">
+                    {THEME_OPTIONS.map((themeOption) => {
+                      const isSelected = theme === themeOption.value;
+                      return (
+                        <TouchableOpacity
+                          key={themeOption.value}
+                          onPress={() => setTheme(themeOption.value)}
+                          activeOpacity={0.7}
+                          className={`px-4 py-2 rounded-full border ${
+                            isSelected
+                              ? 'bg-teal-50 border-teal-600'
+                              : isDark
+                              ? 'border-slate-700 bg-slate-800'
+                              : 'border-gray-200 bg-white'
                           }`}
                         >
-                          {themeOption.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                          <Text
+                            variant="medium"
+                            className={`text-xs ${
+                              isSelected
+                                ? 'text-teal-700'
+                                : isDark
+                                ? 'text-slate-300'
+                                : 'text-gray-600'
+                            }`}
+                          >
+                            {themeOption.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 </View>
               </View>
-            </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
-      </Modal>
-    );
-  }, [settingsModalVisible, fontSize, scrollSpeed, theme, isDark, insets.bottom]);
+        </Modal>
+      );
+    }, [settingsModalVisible, fontSize, scrollSpeed, theme, isDark, insets.bottom]);
 
   useEffect(() => {
     if (webViewRef.current) {
@@ -1001,9 +1089,8 @@ const isMalaDocument = Boolean(kitabId?.toLowerCase().includes('mala'));
   useFocusEffect(
       useCallback(() => {
         const onBackPress = () => {
-          // Perform the exact same navigation as your custom header back button
           navigation.goBack();
-          return true; // Prevents default system pop behavior
+          return true;
         };
 
         const subscription = BackHandler.addEventListener(

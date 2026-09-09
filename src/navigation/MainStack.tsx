@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { View, TouchableOpacity } from "react-native";
+import { View, TouchableOpacity, Image } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import Animated, {
   useSharedValue,
@@ -8,13 +8,13 @@ import Animated, {
   interpolate
 } from "react-native-reanimated";
 import { BlurView } from "@react-native-community/blur";
+import { useSafeAreaInsets } from "react-native-safe-area-context"; // 1. Added Import
+
 import EmadrasaScreen from "../screens/main/emadrasa/EmadrasaScreen";
 import ShopScreen from "../screens/main/shop/ShopScreen";
 import HomeStack from "./HomeStack";
 import ProfileStack from "./ProfileStack";
-import { Image } from "react-native";
 import Text from '../components/TextWrapper';
-
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 
 const icons: any = {
@@ -24,16 +24,12 @@ const icons: any = {
   Profile: require("../../assets/images/icons/profile.webp"),
 };
 
-
 const Tab = createBottomTabNavigator();
-
-
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 const AnimatedText = Animated.createAnimatedComponent(Text);
 
 function TabButton({ route, focused, navigation }: any) {
-
   const progress = useSharedValue(focused ? 1 : 0);
 
   useEffect(() => {
@@ -85,10 +81,21 @@ function TabButton({ route, focused, navigation }: any) {
 }
 
 const CustomTabBar = ({ state, navigation }: any) => {
+  const insets = useSafeAreaInsets();
+
+  const isButtonNav = insets.bottom > 35;
+
+  const bottomMargin = isButtonNav
+    ? 10
+    : insets.bottom > 0
+      ? insets.bottom
+      : 12;
 
   return (
-    <View className="absolute bottom-3 left-5 right-5 h-[65px] rounded-full overflow-hidden border border-white/40">
-
+    <View
+      style={{ bottom: bottomMargin }}
+      className="absolute left-5 right-5 h-[65px] rounded-full overflow-hidden border border-white/40"
+    >
       {/* Glass blur */}
       <BlurView
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
@@ -96,13 +103,11 @@ const CustomTabBar = ({ state, navigation }: any) => {
         blurAmount={2}
       />
 
-      {/* glass overlay */}
+      {/* Glass overlay */}
       <View className="absolute inset-0 bg-white/15" />
 
       <View className="flex-1 flex-row items-center justify-between px-2">
-
         {state.routes.map((route: any, index: number) => {
-
           const focused = state.index === index;
 
           return (
@@ -113,11 +118,8 @@ const CustomTabBar = ({ state, navigation }: any) => {
               navigation={navigation}
             />
           );
-
         })}
-
       </View>
-
     </View>
   );
 };

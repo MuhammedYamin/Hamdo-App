@@ -69,6 +69,8 @@ const KEYS = {
   BOOKMARKS: 'quran_bookmarks_list',
   READER_FONT_SIZE: 'reader_font_size',
   SELECTED_RECITER: 'selected_reciter_id',
+  KITAB_FONT_SIZE: 'kitab_font_size',
+  FAVORITE_KITABS: 'favorite_kitabs_list',
 };
 
 //  Type-Safe Parameter Enums
@@ -116,9 +118,16 @@ export interface BookmarkItem {
   timestamp: number;
 }
 
+export interface FavoriteKitabItem {
+  kitabId: string;
+  kitabTitle?: string;
+  timestamp: number;
+}
+
 //  Default fallbacks Tailored for global stability
 const DEFAULT_OFFSETS: ManualOffsets = { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
 const DEFAULT_FONT_SIZE = 20;
+const DEFAULT_KITAB_FONT_SIZE = 26;
 
 // Regional defaults Fallback to a central location if no regional data is set
 export const getRegionalLocationSettings = (): RegionalLocationSettings => {
@@ -282,4 +291,47 @@ export const getSavedReciterId = (): string => {
 
 export const saveSelectedReciterId = (reciterId: string) => {
   storage.set(KEYS.SELECTED_RECITER, reciterId);
+};
+
+// --- Kitab Reader Font Size ---
+export const getKitabFontSize = (): number => {
+  return storage.getNumber(KEYS.KITAB_FONT_SIZE) ?? DEFAULT_KITAB_FONT_SIZE;
+};
+
+export const saveKitabFontSize = (fontSize: number) => {
+  storage.set(KEYS.KITAB_FONT_SIZE, fontSize);
+};
+
+// --- Kitab Favorites Management ---
+export const getFavoriteKitabs = (): FavoriteKitabItem[] => {
+  const json = storage.getString(KEYS.FAVORITE_KITABS);
+  if (!json) return [];
+  try {
+    return JSON.parse(json);
+  } catch {
+    return [];
+  }
+};
+
+export const toggleFavoriteKitab = (item: Omit<FavoriteKitabItem, 'timestamp'>): boolean => {
+  const currentList = getFavoriteKitabs();
+  const exists = currentList.some((k) => k.kitabId === item.kitabId);
+
+  let updatedList: FavoriteKitabItem[];
+  if (exists) {
+    updatedList = currentList.filter((k) => k.kitabId !== item.kitabId);
+  } else {
+    updatedList = [
+      { ...item, timestamp: Date.now() },
+      ...currentList,
+    ];
+  }
+
+  storage.set(KEYS.FAVORITE_KITABS, JSON.stringify(updatedList));
+  return !exists; // Returns true if added to favorites, false if removed
+};
+
+export const isKitabFavorite = (kitabId: string): boolean => {
+  const currentList = getFavoriteKitabs();
+  return currentList.some((k) => k.kitabId === kitabId);
 };
