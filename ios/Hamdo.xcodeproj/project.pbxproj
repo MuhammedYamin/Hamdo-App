@@ -37,6 +37,8 @@
 		11F84BB16F7C431A9F9DEDAC /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A23CA91C7B9543478CB3CD8B /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf */; };
 		F9AE31C3BF4D4697A10B1A7F /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A29202ACC07D48DEB34B72EF /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf */; };
 		BFF590E27CEE4A56BCBEB089 /* info.txt in Resources */ = {isa = PBXBuildFile; fileRef = 63D9D19DE7944720A47CDECC /* info.txt */; };
+		9F107DACF9B9441E9FADAB24 /* Cinzel-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E7F46300B93A40BAA3865EA9 /* Cinzel-SemiBold.ttf */; };
+		6240E044F51E480E864ED984 /* Cinzel-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 79FF9FED65924414B813CBFF /* Cinzel-Bold.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -76,6 +78,8 @@
 		A23CA91C7B9543478CB3CD8B /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf */ = {isa = PBXFileReference; name = "KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf"; path = "../assets/fonts/KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 		A29202ACC07D48DEB34B72EF /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf */ = {isa = PBXFileReference; name = "KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf"; path = "../assets/fonts/KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 		63D9D19DE7944720A47CDECC /* info.txt */ = {isa = PBXFileReference; name = "info.txt"; path = "../assets/fonts/info.txt"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		E7F46300B93A40BAA3865EA9 /* Cinzel-SemiBold.ttf */ = {isa = PBXFileReference; name = "Cinzel-SemiBold.ttf"; path = "../assets/fonts/Cinzel-SemiBold.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		79FF9FED65924414B813CBFF /* Cinzel-Bold.ttf */ = {isa = PBXFileReference; name = "Cinzel-Bold.ttf"; path = "../assets/fonts/Cinzel-Bold.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -179,6 +183,8 @@
 				A23CA91C7B9543478CB3CD8B /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf */,
 				A29202ACC07D48DEB34B72EF /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf */,
 				63D9D19DE7944720A47CDECC /* info.txt */,
+				E7F46300B93A40BAA3865EA9 /* Cinzel-SemiBold.ttf */,
+				79FF9FED65924414B813CBFF /* Cinzel-Bold.ttf */,
 			);
 			name = Resources;
 			sourceTree = "<group>";
@@ -272,6 +278,8 @@
 				11F84BB16F7C431A9F9DEDAC /* KfgqpcHafsUthmanicScriptRegular-1jGEe.ttf in Resources */,
 				F9AE31C3BF4D4697A10B1A7F /* KfgqpcHafsUthmanicScriptRegular-nARZ1.ttf in Resources */,
 				BFF590E27CEE4A56BCBEB089 /* info.txt in Resources */,
+				9F107DACF9B9441E9FADAB24 /* Cinzel-SemiBold.ttf in Resources */,
+				6240E044F51E480E864ED984 /* Cinzel-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -373,7 +381,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = "Hamdo/Info.plist";
-             INFOPLIST_KEY_CFBundleDisplayName = "Hamdo";
+				INFOPLIST_KEY_CFBundleDisplayName = "Hamdo";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -403,7 +411,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = "Hamdo/Info.plist";
-             INFOPLIST_KEY_CFBundleDisplayName = "Hamdo";
+				INFOPLIST_KEY_CFBundleDisplayName = "Hamdo";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

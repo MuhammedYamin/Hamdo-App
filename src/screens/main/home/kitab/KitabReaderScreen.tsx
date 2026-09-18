@@ -220,102 +220,155 @@ export const KitabReaderScreen = () => {
   }, [selectedKitab]);
 
   const htmlContent = useMemo(() => {
-    if (!contentItems.length) return '';
+      if (!contentItems.length) return '';
 
-    const activeKitabId = String(
-      routeParams?.kitabId || kitabId || ''
-    ).toLowerCase();
+      const activeKitabId = String(
+        routeParams?.kitabId || kitabId || ''
+      ).toLowerCase();
 
-    return contentItems
-      .map((item) => {
-        if (!item) return '';
+      return contentItems
+        .map((item) => {
+          if (!item) return '';
 
-        const itemType = String(item.type || '').toLowerCase();
-        const itemId = String(item.id || item.kitabId || item.data?.id || '').toLowerCase();
-        const itemCategory = String(item.category || item.data?.category || '').toLowerCase();
-        const ARABIC_MALAYALAM_EXCEPTIONS = [
-          'kundoor_ustad_baith',
-          // 'another_arabic_malayalam_item_id'
-        ];
+          const itemType = String(item.type || '').toLowerCase();
+          const itemId = String(item.id || item.kitabId || item.data?.id || '').toLowerCase();
+          const itemCategory = String(item.category || item.data?.category || '').toLowerCase();
+          const ARABIC_MALAYALAM_EXCEPTIONS = [
+            'kundoor_ustad_baith',
+            // 'another_arabic_malayalam_item_id'
+          ];
 
-        const itemIsMala =
-          Boolean(kitabId?.toLowerCase().includes('mala')) ||
-          activeKitabId.includes('mala') ||
-          item.isMala === true ||
-          item.data?.isMala === true ||
-          itemId.includes('mala') ||
-          itemType.includes('mala') ||
-          itemCategory.includes('mala') ||
-            ARABIC_MALAYALAM_EXCEPTIONS.some(
-              (id) => itemId.includes(id) || activeKitabId.includes(id)
-            );
+          const itemIsMala =
+            Boolean(kitabId?.toLowerCase().includes('mala')) ||
+            activeKitabId.includes('mala') ||
+            item.isMala === true ||
+            item.data?.isMala === true ||
+            itemId.includes('mala') ||
+            itemType.includes('mala') ||
+            itemCategory.includes('mala') ||
+              ARABIC_MALAYALAM_EXCEPTIONS.some(
+                (id) => itemId.includes(id) || activeKitabId.includes(id)
+              );
 
-        if (
-          item.type === 'widget' ||
-          item.type === 'divider' ||
-          item.data?.ar === 'divider'
-        ) {
-          return `
-            <div class="divider">
-              <div class="divider-line"></div>
-              <div class="divider-dots">• ✦ •</div>
-              <div class="divider-line"></div>
-            </div>
-          `;
-        }
-
-
-
-        const rawCount =
-          item.data?.count ||
-          item.data?.repeat ||
-          item.data?.times ||
-          item.count ||
-          item.repeat ||
-          null;
-        const parsedCount = rawCount ? parseInt(String(rawCount), 10) : 0;
-        const countBadgeHtml =
-          parsedCount > 1 ? `<span class="badge">${parsedCount}×</span>` : '';
-        const englishText = item.data?.en || item.en || null;
-        const englishHtml = englishText ? `<div class="translation">${englishText}</div>` : '';
-
-        if (
-          item.type === 'h1' ||
-          item.type === 'h2' ||
-          item.type === 'h3' ||
-          item.type === 'title'
-        ) {
-          const headerText =
-            typeof item.data?.ar === 'string' ? item.data.ar : item.value || '';
-          return `
-            <div class="header-block">
-              <h2 class="header-text">${headerText}</h2>
-              ${englishHtml}
-            </div>
-          `;
-        }
-
-        if (item.type === 'baith') {
-          let lines: string[] = [];
-          if (typeof item.data?.ar === 'string') {
-            try {
-              const parsed = JSON.parse(item.data.ar);
-              if (Array.isArray(parsed)) lines = parsed;
-            } catch (e) {
-              lines = [item.data.ar];
-            }
-          } else if (Array.isArray(item.data?.ar)) {
-            lines = item.data.ar;
+          if (
+            item.type === 'widget' ||
+            item.type === 'divider' ||
+            item.data?.ar === 'divider'
+          ) {
+            return `
+              <div class="divider">
+                <div class="divider-line"></div>
+                <div class="divider-dots">• ✦ •</div>
+                <div class="divider-line"></div>
+              </div>
+            `;
           }
 
-          // --- MALA 2-LINE COUPLET BRANCH ---
-          if (itemIsMala) {
-            let malaCardsHtml = '';
+          const rawCount =
+            item.data?.count ||
+            item.data?.repeat ||
+            item.data?.times ||
+            item.count ||
+            item.repeat ||
+            null;
+          const parsedCount = rawCount ? parseInt(String(rawCount), 10) : 0;
+          const countBadgeHtml =
+            parsedCount > 1 ? `<span class="badge">${parsedCount}×</span>` : '';
+          const englishText = item.data?.en || item.en || null;
+          const englishHtml = englishText ? `<div class="translation">${englishText}</div>` : '';
+
+          if (
+            item.type === 'h1' ||
+            item.type === 'h2' ||
+            item.type === 'h3' ||
+            item.type === 'title'
+          ) {
+            // Extract primary text (Arabic/Main title)
+            const headerText =
+              typeof item.data?.ar === 'string'
+                ? item.data.ar
+                : item.value || '';
+
+            // Extract secondary translation text (English/Malayalam/Kannada)
+            const translationText =
+              item.data?.en ||
+              item.data?.ml ||
+              item.data?.kn ||
+              item.en ||
+              null;
+
+            const translationHtml = translationText
+              ? `<div class="header-translation">${translationText}</div>`
+              : '';
+
+            // Determine tag level based on type
+            let headerTag = 'h2';
+            let sizeClass = 'header-h2';
+
+            if (item.type === 'h1' || item.type === 'title') {
+              headerTag = 'h1';
+              sizeClass = 'header-h1';
+            } else if (item.type === 'h3') {
+              headerTag = 'h3';
+              sizeClass = 'header-h3';
+            }
+
+            return `
+              <div class="header-block">
+                <${headerTag} class="header-text ${sizeClass}">
+                  ${headerText}
+                </${headerTag}>
+                ${translationHtml}
+              </div>
+            `;
+          }
+
+          if (item.type === 'baith') {
+            let lines: string[] = [];
+            if (typeof item.data?.ar === 'string') {
+              try {
+                const parsed = JSON.parse(item.data.ar);
+                if (Array.isArray(parsed)) lines = parsed;
+              } catch (e) {
+                lines = [item.data.ar];
+              }
+            } else if (Array.isArray(item.data?.ar)) {
+              lines = item.data.ar;
+            }
+
+            // --- MALA 2-LINE COUPLET BRANCH ---
+            if (itemIsMala) {
+              let malaCardsHtml = '';
+              for (let i = 0; i < lines.length; i += 2) {
+                const line1 = lines[i] || '';
+                const line2 = lines[i + 1] || '';
+                const coupletIndex = Math.floor(i / 2);
+                const bgClass = coupletIndex % 2 === 0 ? 'mala-even' : 'mala-odd';
+
+                const isLastCouplet = i + 2 >= lines.length;
+                const badgeHtml =
+                  isLastCouplet && countBadgeHtml
+                    ? `<div class="baith-badge-wrap">${countBadgeHtml}</div>`
+                    : '';
+
+                malaCardsHtml += `
+                  <div class="mala-card ${bgClass}">
+                    <div class="mala-text mala-line">${line1}</div>
+                    ${line2 ? `<div class="mala-text mala-line">${line2}</div>` : ''}
+                    ${badgeHtml}
+                  </div>
+                `;
+              }
+              return malaCardsHtml;
+            }
+
+            // --- STANDARD BAITH CARD LOGIC ---
+            let baithCardsHtml = '';
             for (let i = 0; i < lines.length; i += 2) {
               const line1 = lines[i] || '';
               const line2 = lines[i + 1] || '';
               const coupletIndex = Math.floor(i / 2);
-              const bgClass = coupletIndex % 2 === 0 ? 'mala-even' : 'mala-odd';
+              const bgClass = coupletIndex % 2 === 0 ? 'baith-even' : 'baith-odd';
 
               const isLastCouplet = i + 2 >= lines.length;
               const badgeHtml =
@@ -323,418 +376,426 @@ export const KitabReaderScreen = () => {
                   ? `<div class="baith-badge-wrap">${countBadgeHtml}</div>`
                   : '';
 
-              malaCardsHtml += `
-                <div class="mala-card ${bgClass}">
-                  <div class="mala-text mala-line">${line1}</div>
-                  ${line2 ? `<div class="mala-text mala-line">${line2}</div>` : ''}
+              baithCardsHtml += `
+                <div class="baith-card ${bgClass}">
+                  <div class="baith-line">${line1}</div>
+                  ${line2 ? `<div class="baith-line">${line2}</div>` : ''}
                   ${badgeHtml}
                 </div>
               `;
             }
-            return malaCardsHtml;
+
+            return baithCardsHtml;
           }
 
-          // --- STANDARD BAITH CARD LOGIC ---
-          let baithCardsHtml = '';
-          for (let i = 0; i < lines.length; i += 2) {
-            const line1 = lines[i] || '';
-            const line2 = lines[i + 1] || '';
-            const coupletIndex = Math.floor(i / 2);
-            const bgClass = coupletIndex % 2 === 0 ? 'baith-even' : 'baith-odd';
+          // STANDARD PROSE / HADITH / TEXT
+          const arabicContent = item.data?.ar || item.value || '';
+          const malaProseClass = itemIsMala ? 'mala-text' : '';
 
-            const isLastCouplet = i + 2 >= lines.length;
-            const badgeHtml =
-              isLastCouplet && countBadgeHtml
-                ? `<div class="baith-badge-wrap">${countBadgeHtml}</div>`
-                : '';
-
-            baithCardsHtml += `
-              <div class="baith-card ${bgClass}">
-                <div class="baith-line">${line1}</div>
-                ${line2 ? `<div class="baith-line">${line2}</div>` : ''}
-                ${badgeHtml}
-              </div>
-            `;
-          }
-
-          return baithCardsHtml;
-        }
-
-        // STANDARD PROSE / HADITH / TEXT
-        const arabicContent = item.data?.ar || item.value || '';
-        const malaProseClass = itemIsMala ? 'mala-text' : '';
-
-        return `
-        <div class="prose-block">
-          <div class="prose-wrapper">
-            <p class="arabic-text ${malaProseClass}">
-              ${arabicContent}
-              ${countBadgeHtml}
-            </p>
+          return `
+          <div class="prose-block">
+            <div class="prose-wrapper">
+              <p class="arabic-text ${malaProseClass}">
+                ${arabicContent}
+                ${countBadgeHtml}
+              </p>
+            </div>
+            ${englishHtml}
           </div>
-          ${englishHtml}
-        </div>
-        `;
-      })
-      .join('');
-  }, [contentItems, routeParams, kitabId]);
+          `;
+        })
+        .join('');
+    }, [contentItems, routeParams, kitabId]);
 
 
-  const injectedHtml = useMemo(() => {
-    return `
-      <!DOCTYPE html>
-      <html dir="rtl" lang="ar">
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    const injectedHtml = useMemo(() => {
+      return `
+        <!DOCTYPE html>
+        <html dir="rtl" lang="ar">
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 
-        <style id="dynamic-styles">
-          :root {
-            --font-scale: ${fontScale};
-          }
-        </style>
+          <style id="dynamic-styles">
+            :root {
+              --font-scale: ${fontScale};
+            }
+          </style>
 
-        <style>
-        ${fontCss}
+          <style>
+          ${fontCss}
 
-          * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-          }
+            * {
+              box-sizing: border-box;
+              -webkit-tap-highlight-color: transparent;
+            }
 
-          body, p, div, span {
-            font-family: 'TestMalaFont', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            direction: rtl;
+            body, p, div, span {
+              font-family: 'TestMalaFont', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+              direction: rtl;
 
-            text-rendering: optimizeLegibility;
-            font-feature-settings: "liga" 1, "mset" 1, "calt" 1;
-            -webkit-font-feature-settings: "liga" 1, "mset" 1, "calt" 1;
+              text-rendering: optimizeLegibility;
+              font-feature-settings: "liga" 1, "mset" 1, "calt" 1;
+              -webkit-font-feature-settings: "liga" 1, "mset" 1, "calt" 1;
 
-            letter-spacing: normal !important;
-            word-spacing: normal !important;
-          }
+              letter-spacing: normal !important;
+              word-spacing: normal !important;
+            }
 
-          body {
-            background-color: #FAFBF9;
-            color: #111827;
-            margin: 0;
-            padding-top: calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px) + 10px);
-            padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
-            padding-left: 16px;
-            padding-right: 16px;
-            font-size: ${fontSize}px;
-            line-height: 1.8;
-            text-align: right;
-          }
+            body {
+              background-color: #FAFBF9;
+              color: #111827;
+              margin: 0;
+              padding-top: calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px) + 10px);
+              padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+              padding-left: 16px;
+              padding-right: 16px;
+              font-size: ${fontSize}px;
+              line-height: 1.8;
+              text-align: right;
+            }
 
-          .divider {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 20px 0;
-          }
-          .divider-line {
-            flex: 1;
-            height: 1px;
-            background-color: #C8D6C9;
-          }
-          .divider-dots {
-            margin: 0 12px;
-            color: #1B5E20;
-            font-size: 14px;
-            opacity: 0.7;
-          }
+            .divider {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              margin: 20px 0;
+            }
+            .divider-line {
+              flex: 1;
+              height: 1px;
+              background-color: #C8D6C9;
+            }
+            .divider-dots {
+              margin: 0 12px;
+              color: #1B5E20;
+              font-size: 14px;
+              opacity: 0.7;
+            }
 
-          .header-block {
-            text-align: center;
-            padding: 12px 0;
-            margin-bottom: 8px;
-            border-bottom: 1px solid #E8EFE9;
-          }
-          .header-text {
-            color: #1B5E20;
-            font-size: ${fontSize + 2}px;
-            font-weight: bold;
-            line-height: 1.5;
-            margin: 0;
-          }
+            .header-block {
+              text-align: center;
+              padding: 12px 0;
+              margin-bottom: 8px;
+              border-bottom: 1px solid #E8EFE9;
+            }
 
-          .baith-card {
-            width: 100vw;
-            margin-left: calc(-50vw + 50%);
-            margin-right: calc(-50vw + 50%);
-            margin-top: 0;
-            margin-bottom: 0;
-            padding: 6px 14px;
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            border: none;
-            border-radius: 0;
-          }
+            .header-text {
+              color: #1B5E20;
+              font-weight: bold;
+              line-height: 1.5;
+              margin: 0;
+            }
 
-          .baith-odd, .baith-even {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-          }
+            /* Dynamic font sizing proportional to fontSize */
+            .header-h1 {
+              font-size: ${fontSize + 6}px;
+            }
 
-          .baith-odd {
-            background-color: #F2F7F3;
-            padding-right: max(2px, calc(22vw / var(--font-scale, 1)));
-            padding-left: 14px;
-            transition: padding-right 0.15s ease-out;
-          }
+            .header-h2 {
+              font-size: ${fontSize + 4}px;
+            }
 
-          .baith-even {
-            background-color: #E5EFE7;
-            padding-right: 14px;
-            padding-left: 14px;
-          }
+            .header-h3 {
+              font-size: ${fontSize}px;
+            }
 
-          .baith-line {
-            color: #000000;
-            font-size: ${fontSize}px;
-            line-height: 1.6;
-            text-align: right;
-            direction: rtl;
-            width: 100%;
-            box-sizing: border-box;
-            white-space: normal;
-            word-break: keep-all !important;
-            overflow-wrap: break-word;
-            letter-spacing: normal !important;
-            word-spacing: normal !important;
-          }
+            /* Secondary Translation Styling */
+            .header-translation {
+              color: #555555;
+              font-size: ${Math.max(12, fontSize - 2)}px;
+              margin-top: 4px;
+              font-weight: normal;
+              line-height: 1.4;
+            }
 
-          @media screen and (max-width: 380px) {
+            .baith-card {
+              width: 100vw;
+              margin-left: calc(-50vw + 50%);
+              margin-right: calc(-50vw + 50%);
+              margin-top: 0;
+              margin-bottom: 0;
+              padding: 6px 14px;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              gap: 4px;
+              border: none;
+              border-radius: 0;
+            }
+
+            .baith-odd, .baith-even {
+              display: flex;
+              flex-direction: column;
+              align-items: flex-end;
+            }
+
             .baith-odd {
-              padding-right: 20px !important;
+              background-color: #F2F7F3;
+              padding-right: max(2px, calc(22vw / var(--font-scale, 1)));
+              padding-left: 14px;
+              transition: padding-right 0.15s ease-out;
             }
-          }
 
-          .prose-block {
-            width: 100%;
-            max-width: 100%;
-            margin: 9px 0;
-            padding: 0 6px;
-            box-sizing: border-box;
-          }
+            .baith-even {
+              background-color: #E5EFE7;
+              padding-right: 14px;
+              padding-left: 14px;
+            }
 
-          .prose-wrapper {
-            position: relative;
-            width: 100%;
-            display: block;
-          }
+            .baith-line {
+              color: #000000;
+              font-size: ${fontSize}px;
+              line-height: 1.6;
+              text-align: right;
+              direction: rtl;
+              width: 100%;
+              box-sizing: border-box;
+              white-space: normal;
+              word-break: keep-all !important;
+              overflow-wrap: break-word;
+              letter-spacing: normal !important;
+              word-spacing: normal !important;
+            }
 
-          .arabic-text {
-            color: #1C2A1E;
-            font-size: ${fontSize}px;
-            line-height: 1.8;
-            direction: rtl;
-            margin: 0;
-            padding: 0;
-            text-align: justify;
-            text-justify: inter-word;
-            -webkit-text-justify: inter-word;
-            text-align-last: right;
-            letter-spacing: 0px !important;
-            font-variant-ligatures: normal;
-            white-space: normal;
-            word-break: keep-all !important;
-            overflow-wrap: normal !important;
-            -webkit-hyphens: none;
-            hyphens: none;
-          }
+            @media screen and (max-width: 380px) {
+              .baith-odd {
+                padding-right: 20px !important;
+              }
+            }
 
-          /* --- MALA STYLES MATCHING BAITH CARD LAYOUT --- */
-          .mala-card {
-            width: 100vw;
-            margin-left: calc(-50vw + 50%);
-            margin-right: calc(-50vw + 50%);
-            margin-top: 0;
-            margin-bottom: 0;
-            padding: 6px 14px;
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            border: none;
-            border-radius: 0;
-          }
+            .prose-block {
+              width: 100%;
+              max-width: 100%;
+              margin: 9px 0;
+              padding: 0 6px;
+              box-sizing: border-box;
+            }
 
-          .mala-odd, .mala-even {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-          }
+            .prose-wrapper {
+              position: relative;
+              width: 100%;
+              display: block;
+            }
 
-          .mala-odd {
-            background-color: #F2F7F3;
-            padding-right: max(8px, calc(22vw / var(--font-scale, 1)));
-            padding-left: 14px;
-            transition: padding-right 0.15s ease-out;
-          }
+            .arabic-text {
+              color: #1C2A1E;
+              font-size: ${fontSize}px;
+              line-height: 1.8;
+              direction: rtl;
+              margin: 0;
+              padding: 0;
+              text-align: justify;
+              text-justify: inter-word;
+              -webkit-text-justify: inter-word;
+              text-align-last: right;
+              letter-spacing: 0px !important;
+              font-variant-ligatures: normal;
+              white-space: normal;
+              word-break: keep-all !important;
+              overflow-wrap: normal !important;
+              -webkit-hyphens: none;
+              hyphens: none;
+            }
 
-          .mala-even {
-            background-color: #E5EFE7;
-            padding-right: 14px;
-            padding-left: 14px;
-          }
+            /* --- MALA STYLES MATCHING BAITH CARD LAYOUT --- */
+            .mala-card {
+              width: 100vw;
+              margin-left: calc(-50vw + 50%);
+              margin-right: calc(-50vw + 50%);
+              margin-top: 0;
+              margin-bottom: 0;
+              padding: 6px 14px;
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              gap: 2px;
+              border: none;
+              border-radius: 0;
+            }
 
-          .mala-line,
-          .mala-card .mala-text,
-          div.mala-text,
-          p.mala-text {
-            font-family: 'MalaSpecificFont';
-            color: #1C2A1E !important;
-            font-size: ${fontSize + 4}px
-            line-height: 1.7 !important;
-            text-align: right !important;
-            direction: rtl !important;
-            width: 100% !important;
-            box-sizing: border-box !important;
-            white-space: normal !important;
-            word-break: keep-all !important;
-            overflow-wrap: break-word !important;
-            letter-spacing: normal !important;
-            word-spacing: normal !important;
-          }
+            .mala-odd, .mala-even {
+              display: flex;
+              flex-direction: column;
+              align-items: flex-end;
+            }
 
-          @media screen and (max-width: 380px) {
             .mala-odd {
-              padding-right: 20px !important;
+              background-color: #F2F7F3;
+              padding-right: max(8px, calc(22vw / var(--font-scale, 1)));
+              padding-left: 14px;
+              transition: padding-right 0.15s ease-out;
             }
-          }
 
-          .badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            background-color: #E6EFE8;
-            color: #1C2A1E;
-            font-size: ${fontSize}px;
-            font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 12px;
-            border: 1px solid #C8DCD0;
-            margin-right: 8px;
-            margin-bottom: 4px;
-            vertical-align: middle;
-            line-height: 1.2;
-          }
+            .mala-even {
+              background-color: #E5EFE7;
+              padding-right: 14px;
+              padding-left: 14px;
+            }
 
-          .translation {
-            direction: ltr;
-            text-align: left;
-            font-size: 13px;
-            color: #6B7280;
-            line-height: 1.5;
-            margin-top: 4px;
-            font-family: sans-serif;
-          }
-        </style>
-      </head>
-      <body>
-        ${htmlContent}
+            .mala-line,
+            .mala-card .mala-text,
+            div.mala-text,
+            p.mala-text {
+              font-family: 'MalaSpecificFont';
+              color: #1C2A1E !important;
+              font-size: ${fontSize + 4}px;
+              line-height: 1.7 !important;
+              text-align: right !important;
+              direction: rtl !important;
+              width: 100% !important;
+              box-sizing: border-box !important;
+              white-space: normal !important;
+              word-break: keep-all !important;
+              overflow-wrap: break-word !important;
+              letter-spacing: normal !important;
+              word-spacing: normal !important;
+            }
 
-        <script>
-          (function() {
-            let animationFrameId = null;
-            let isTouchPaused = false;
-            let resumeTimeout = null;
-            let isDragging = false;
-            let currentY = window.scrollY;
+            @media screen and (max-width: 380px) {
+              .mala-odd {
+                padding-right: 20px !important;
+              }
+            }
 
-            const SPEED_MAP = {
-              0: 0,
-              0.25: 0.15,
-              0.5: 0.35,
-              0.75: 0.65,
-              1: 1.0,
-            };
+            .badge {
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              background-color: #E6EFE8;
+              color: #1C2A1E;
+              font-size: ${fontSize}px;
+              font-weight: 700;
+              padding: 2px 8px;
+              border-radius: 12px;
+              border: 1px solid #C8DCD0;
+              margin-right: 8px;
+              margin-bottom: 4px;
+              vertical-align: middle;
+              line-height: 1.2;
+            }
 
-            function startAutoScroll(speed) {
-              if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            .translation {
+              direction: ltr;
+              text-align: left;
+              font-size: ${Math.max(12, fontSize - 4)}px;
+              color: #6B7280;
+              line-height: 1.5;
+              margin-top: 4px;
+              font-family: sans-serif;
+            }
+          </style>
+        </head>
+        <body>
+          ${htmlContent}
 
-              const step = SPEED_MAP[speed] || 0;
-              if (step === 0) return;
-              currentY = window.scrollY;
-              function scrollStep() {
-                if (!isTouchPaused) {
-                  currentY += step;
-                  window.scrollTo(0, currentY);
+          <script>
+            (function() {
+              let animationFrameId = null;
+              let isTouchPaused = false;
+              let resumeTimeout = null;
+              let isDragging = false;
+              let currentY = window.scrollY;
 
-                  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-                  if (currentY >= maxScroll - 2) {
-                    cancelAnimationFrame(animationFrameId);
-                    return;
+              const SPEED_MAP = {
+                0: 0,
+                0.25: 0.15,
+                0.5: 0.35,
+                0.75: 0.65,
+                1: 1.0,
+              };
+
+              function startAutoScroll(speed) {
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+                const step = SPEED_MAP[speed] || 0;
+                if (step === 0) return;
+                currentY = window.scrollY;
+                function scrollStep() {
+                  if (!isTouchPaused) {
+                    currentY += step;
+                    window.scrollTo(0, currentY);
+
+                    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+                    if (currentY >= maxScroll - 2) {
+                      cancelAnimationFrame(animationFrameId);
+                      return;
+                    }
+                  } else {
+                    currentY = window.scrollY;
                   }
-                } else {
-                  currentY = window.scrollY;
+                  animationFrameId = requestAnimationFrame(scrollStep);
                 }
                 animationFrameId = requestAnimationFrame(scrollStep);
               }
-              animationFrameId = requestAnimationFrame(scrollStep);
-            }
 
-            window.addEventListener('touchstart', function() {
-              isDragging = false;
-              isTouchPaused = true;
-              if (resumeTimeout) clearTimeout(resumeTimeout);
-            });
+              window.addEventListener('touchstart', function() {
+                isDragging = false;
+                isTouchPaused = true;
+                if (resumeTimeout) clearTimeout(resumeTimeout);
+              });
 
-            window.addEventListener('touchmove', function() {
-              isDragging = true;
-            });
+              window.addEventListener('touchmove', function() {
+                isDragging = true;
+              });
 
-            window.addEventListener('touchend', function() {
-              if (resumeTimeout) clearTimeout(resumeTimeout);
-              resumeTimeout = setTimeout(function() {
-                currentY = window.scrollY;
-                isTouchPaused = false;
-              }, 1000);
-            });
+              window.addEventListener('touchend', function() {
+                if (resumeTimeout) clearTimeout(resumeTimeout);
+                resumeTimeout = setTimeout(function() {
+                  currentY = window.scrollY;
+                  isTouchPaused = false;
+                }, 1000);
+              });
 
-            function handleIncomingMessage(event) {
-              try {
-                const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-                if (!data) return;
+              function handleIncomingMessage(event) {
+                try {
+                  const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+                  if (!data) return;
 
-                if (data.type === 'SET_SCROLL_SPEED') {
-                  startAutoScroll(data.speed);
-                }
+                  if (data.type === 'SET_SCROLL_SPEED') {
+                    startAutoScroll(data.speed);
+                  }
 
-                if (data.type === 'SET_FONT_SIZE') {
-                  const fs = data.fontSize;
-                  const scale = data.fontScale;
+                  if (data.type === 'SET_FONT_SIZE') {
+                    const fs = data.fontSize;
+                    const scale = data.fontScale;
 
-                  document.documentElement.style.setProperty('--font-scale', scale);
-                  document.body.style.fontSize = fs + 'px';
+                    document.documentElement.style.setProperty('--font-scale', scale);
+                    document.body.style.fontSize = fs + 'px';
 
-                  document.querySelectorAll('.arabic-text').forEach(el => el.style.fontSize = fs + 'px');
-                  document.querySelectorAll('.header-text').forEach(el => el.style.fontSize = (fs + 2) + 'px');
-                  document.querySelectorAll('.badge').forEach(el => el.style.fontSize = Math.max(12, fs - 6) + 'px');
-                  document.querySelectorAll('.baith-line').forEach(el => el.style.fontSize = fs + 'px');
-                  document.querySelectorAll('.mala-text').forEach(el => el.style.fontSize = (fs + 4) + 'px');
-                }
-              } catch (e) {}
-            }
+                    // Text Element Updates
+                    document.querySelectorAll('.arabic-text').forEach(el => el.style.fontSize = fs + 'px');
+                    document.querySelectorAll('.baith-line').forEach(el => el.style.fontSize = fs + 'px');
+                    document.querySelectorAll('.mala-text').forEach(el => el.style.fontSize = (fs + 4) + 'px');
 
-            window.addEventListener('message', handleIncomingMessage);
-            document.addEventListener('message', handleIncomingMessage);
+                    // Header Updates
+                    document.querySelectorAll('.header-h1').forEach(el => el.style.fontSize = (fs + 6) + 'px');
+                    document.querySelectorAll('.header-h2').forEach(el => el.style.fontSize = (fs + 4) + 'px');
+                    document.querySelectorAll('.header-h3').forEach(el => el.style.fontSize = fs + 'px');
 
-            document.addEventListener('click', function() {
-              if (!isDragging && window.ReactNativeWebView) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'TOGGLE_UI' }));
+                    // English & Translation Updates
+                    document.querySelectorAll('.translation').forEach(el => el.style.fontSize = Math.max(12, fs - 4) + 'px');
+                    document.querySelectorAll('.header-translation').forEach(el => el.style.fontSize = Math.max(12, fs - 2) + 'px');
+
+                    // Badge Updates
+                    document.querySelectorAll('.badge').forEach(el => el.style.fontSize = Math.max(12, fs - 6) + 'px');
+                  }
+                } catch (e) {}
               }
-            });
-          })();
-        </script>
-      </body>
-      </html>
-    `;
-  }, [htmlContent]);
+
+              window.addEventListener('message', handleIncomingMessage);
+              document.addEventListener('message', handleIncomingMessage);
+
+              document.addEventListener('click', function() {
+                if (!isDragging && window.ReactNativeWebView) {
+                  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'TOGGLE_UI' }));
+                }
+              });
+            })();
+          </script>
+        </body>
+        </html>
+      `;
+    }, [htmlContent]);
 
 
   const onWebViewMessage = (event: any) => {

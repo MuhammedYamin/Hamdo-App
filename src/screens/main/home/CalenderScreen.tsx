@@ -9,6 +9,7 @@ import Text from '../../../components/TextWrapper';
 import { getHijriCalendar } from '../../../services/calenderApi';
 import { getHijriOffset, saveHijriOffset } from '../../../utils/storage';
 import CalendarSkeleton from './CalenderSkeleton';
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 
 
 
@@ -25,15 +26,12 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_HEIGHT < 720;
 
 const CalenderScreen = () => {
-    // Navigation & lifecycle hooks
     const navigation = useNavigation();
     const isFocused = useIsFocused();
     const queryClient = useQueryClient();
-
-
+    const { top } = useSafeAreaInsets();
     const [viewDate, setViewDate] = useState(new Date());
 
-    // Hijri offset (persisted in MMKV)
     const [currentOffset, setCurrentOffset] = useState(() => {
         const saved = getHijriOffset();
         console.log("Initializing Screen with Offset:", saved);
@@ -69,7 +67,6 @@ const CalenderScreen = () => {
     });
 
     // MONTH NAVIGATION
-
     const changeMonth = (direction: 'prev' | 'next') => {
         const newDate = new Date(viewDate);
 
@@ -81,7 +78,6 @@ const CalenderScreen = () => {
     };
 
     // OFFSET HANDLING
-
     const updateOffset = (val: number) => {
         setCurrentOffset((prev) => {
             const newOffset = prev + val;
@@ -97,7 +93,6 @@ const CalenderScreen = () => {
     };
 
     // UTILITIES
-
     const isToday = (dateStr: string) => {
         const today = new Date().toISOString().split('T')[0];
         return dateStr === today;
@@ -211,43 +206,105 @@ const CalenderScreen = () => {
 
     return (
         <View className="flex-1 bg-[#121212]">
-            <LinearGradient
-                colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
-                locations={[0, 0.3, 0.6, 1]}
-                start={{ x: 0, y: 0 }} end={{ x: 1.2, y: 0.5 }}
-                style={{ position: 'absolute', left: 0, right: 0, top: 0, height: SCREEN_HEIGHT * 0.6 }}
-            />
+        {/* Background Header Gradient */}
+        <LinearGradient
+          colors={["#FFFFFF", "#C8E6C9", "#4CAF50", "#0e3611"]}
+          locations={[0, 0.1, 0.4, 0.85]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 0.6 }}
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 0,
+            height: SCREEN_HEIGHT * 0.4,
+          }}
+        />
 
-            {/* Header */}
-            <View className="flex-row justify-between items-center px-6 pt-3 mt-10">
-                <TouchableOpacity onPress={() => navigation.goBack()} className="w-10 h-10 bg-white/20 rounded-full items-center justify-center">
-                    <Icon name="arrow-left" size={24} color="white" />
-                </TouchableOpacity>
+        {/* Header + Hero Section */}
+        <SafeAreaView edges={['top', 'left', 'right']} style={{ zIndex: 10 }}>
+        <View className="flex-row items-center px-6 mt-4 py-4">
+          {/* Back Button */}
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            className="w-10 h-10 rounded-[22px] items-center justify-center bg-white border border-white/65"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.65)',
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.55,
+              shadowRadius: 15,
+              elevation: 7,
+            }}
+          >
+            <Icon name="arrow-left" size={22} color="black" />
+          </TouchableOpacity>
 
-                {/* Offset Settings Trigger */}
-                <TouchableOpacity
-                    onPress={() => setIsOffsetModalVisible(true)}
-                    className="w-10 h-10 bg-white/20 rounded-full items-center justify-center"
+          {/* Hero / Date Section */}
+          <View className="flex-1 mx-3">
+            <View
+              className={`bg-black/20 rounded-[24px] border border-white/30 ${
+                isSmallScreen ? 'p-3' : 'p-4'
+              }`}
+            >
+              <Text
+                variant="semibold"
+                className={`text-white font-bold text-center ${
+                  isSmallScreen ? 'text-2xl' : 'text-2xl'
+                }`}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {todayHijriString}
+              </Text>
+
+
+                <Text
+                  className="text-white/100 ml-1.5 text-sm text-center"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                 >
-                    <Icon name="settings" size={20} color="white" />
-                </TouchableOpacity>
+                  {new Date().toLocaleDateString('en-GB', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </Text>
             </View>
+          </View>
 
-            {/* Hero Section */}
-            <View className={`px-6 mt-2 ${isSmallScreen ? 'pb-2' : 'pb-4'}`}>
-                <View className={`bg-white/10 rounded-[30px] border border-white/20 backdrop-blur-md ${isSmallScreen ? 'p-4' : 'p-5'}`}>
-                    <Text className="text-green-300 text-xs font-bold tracking-widest mb-1 uppercase">Today</Text>
-                    <Text variant='semibold' className={`text-white font-bold ${isSmallScreen ? 'text-2xl' : 'text-3xl'}`}>
-                        {todayHijriString}
-                    </Text>
-                    <View className="flex-row items-center mt-1">
-                        <Icon name="calendar" size={14} color="#A7F3D0" />
-                        <Text className="text-green-100/70 ml-2 text-xs md:text-sm">
-                            {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                        </Text>
-                    </View>
-                </View>
-            </View>
+          {/* Settings Button */}
+          <TouchableOpacity
+            onPress={() => setIsOffsetModalVisible(true)}
+            className="w-10 h-10 rounded-full items-center justify-center bg-white border border-white/65"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.65)',
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.55,
+              shadowRadius: 15,
+              elevation: 7,
+            }}
+          >
+            <Icon name="settings" size={20} color="black" />
+          </TouchableOpacity>
+          </View>
+        </SafeAreaView>
 
             {/* Calendar White Sheet */}
             <View className="flex-1 bg-[#F8FAFC] rounded-t-[45px] shadow-2xl mt-2 px-6 pt-5 overflow-hidden">

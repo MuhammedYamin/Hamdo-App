@@ -10,6 +10,7 @@ import CalenderScreen from '../screens/main/home/CalenderScreen';
 import QiblaScreen from '../screens/main/home/QiblaScreen';
 import QuranStack from './QuranStack';
 import KitabStack from './KitabStack';
+import IlmStack from './IlmStack';
 
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -57,6 +58,11 @@ export default function HomeStack() {
       <Stack.Screen
         name="Kitab"
         component={KitabStack}
+      />
+
+      <Stack.Screen
+        name="Ilm"
+        component={IlmStack}
       />
 
     </Stack.Navigator>

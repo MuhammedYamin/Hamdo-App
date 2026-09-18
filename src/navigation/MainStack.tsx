@@ -1,30 +1,30 @@
 import React, { useEffect } from "react";
 import { View, TouchableOpacity, Image } from "react-native";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { createMaterialTopTabNavigator } from "@react-navigation/material-top-tabs";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  interpolate
+  interpolate,
 } from "react-native-reanimated";
 import { BlurView } from "@react-native-community/blur";
-import { useSafeAreaInsets } from "react-native-safe-area-context"; // 1. Added Import
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getFocusedRouteNameFromRoute } from "@react-navigation/native";
 
 import EmadrasaScreen from "../screens/main/emadrasa/EmadrasaScreen";
 import ShopScreen from "../screens/main/shop/ShopScreen";
 import HomeStack from "./HomeStack";
 import ProfileStack from "./ProfileStack";
-import Text from '../components/TextWrapper';
-import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import Text from "../components/TextWrapper";
 
-const icons: any = {
+const icons: Record<string, any> = {
   Home: require("../../assets/images/icons/home.webp"),
   eMadrasa: require("../../assets/images/icons/madrasa.webp"),
   Shop: require("../../assets/images/icons/shop.webp"),
   Profile: require("../../assets/images/icons/profile.webp"),
 };
 
-const Tab = createBottomTabNavigator();
+const Tab = createMaterialTopTabNavigator();
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 const AnimatedText = Animated.createAnimatedComponent(Text);
@@ -36,17 +36,13 @@ function TabButton({ route, focused, navigation }: any) {
     progress.value = withTiming(focused ? 1 : 0, { duration: 260 });
   }, [focused]);
 
-  const pillStyle = useAnimatedStyle(() => {
-    return {
-      width: interpolate(progress.value, [0, 1], [46, 120])
-    };
-  });
+  const pillStyle = useAnimatedStyle(() => ({
+    width: interpolate(progress.value, [0, 1], [46, 120]),
+  }));
 
-  const textStyle = useAnimatedStyle(() => {
-    return {
-      opacity: interpolate(progress.value, [0.6, 1], [0, 1])
-    };
-  });
+  const textStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0.6, 1], [0, 1]),
+  }));
 
   return (
     <AnimatedTouchable
@@ -82,34 +78,24 @@ function TabButton({ route, focused, navigation }: any) {
 
 const CustomTabBar = ({ state, navigation }: any) => {
   const insets = useSafeAreaInsets();
-
   const isButtonNav = insets.bottom > 35;
-
-  const bottomMargin = isButtonNav
-    ? 10
-    : insets.bottom > 0
-      ? insets.bottom
-      : 12;
+  const bottomMargin = isButtonNav ? 10 : insets.bottom > 0 ? insets.bottom : 12;
 
   return (
     <View
       style={{ bottom: bottomMargin }}
-      className="absolute left-5 right-5 h-[65px] rounded-full overflow-hidden border border-white/40"
+      className="absolute left-5 right-5 h-[65px] rounded-full overflow-hidden border border-white/40 z-50"
     >
-      {/* Glass blur */}
       <BlurView
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         blurType="light"
         blurAmount={2}
       />
-
-      {/* Glass overlay */}
       <View className="absolute inset-0 bg-white/15" />
 
       <View className="flex-1 flex-row items-center justify-between px-2">
         {state.routes.map((route: any, index: number) => {
           const focused = state.index === index;
-
           return (
             <TabButton
               key={route.key}
@@ -127,7 +113,15 @@ const CustomTabBar = ({ state, navigation }: any) => {
 export default function MainStack() {
   return (
     <Tab.Navigator
-      screenOptions={{ headerShown: false }}
+      tabBarPosition="bottom"
+      screenOptions={({ route }) => {
+        const routeName = getFocusedRouteNameFromRoute(route);
+        const mainScreens = ["HomeMain", "eMadrasaMain", "ShopMain", "ProfileMain"];
+        const isOnMainTab = !routeName || mainScreens.includes(routeName);
+        return {
+          swipeEnabled: isOnMainTab,
+        };
+      }}
       tabBar={(props) => {
         const route = props.state.routes[props.state.index];
         const routeName = getFocusedRouteNameFromRoute(route) ?? "Home";
@@ -139,7 +133,8 @@ export default function MainStack() {
           "Calender",
           "Qibla",
           "Quran",
-          "Kitab"
+          "Kitab",
+          "Ilm"
         ];
 
         if (hideTabScreens.includes(routeName)) {

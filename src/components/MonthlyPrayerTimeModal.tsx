@@ -2,13 +2,16 @@ import React, { useMemo } from 'react';
 import {
     Modal,
     View,
-    Text,
     TouchableOpacity,
     FlatList,
+    StatusBar,
+    Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { generateMonthlyTimetable } from '../utils/generatePrayerConfigs';
+import Text from "../components/TextWrapper";
+
 
 interface MonthlyTimetableModalProps {
     isVisible: boolean;
@@ -50,47 +53,52 @@ export const MonthlyTimetableModal: React.FC<MonthlyTimetableModalProps> = ({
         return (
             <View
                 className={`
-        flex-row items-center
-        py-4 px-4 mb-2
-        rounded-3xl
-        border
-        ${isToday
-                        ? 'bg-black border-black'
-                        : 'bg-white border-gray-100'
+                    flex-row items-center
+                    py-3 px-2 mb-2
+                    rounded-2xl
+                    border
+                    ${isToday
+                        ? 'bg-[#104832] border-[#0B3323] shadow-md shadow-emerald-900/20'
+                        : 'bg-white/90 border-[#EAE7DF]'
                     }
-      `}
+                `}
             >
-                {/* DATE */}
-                <View className="w-[18%]">
-                    <Text
-                        className={`
-            text-lg font-bold
-            ${isToday ? 'text-white' : 'text-black'}
-          `}
+                {/* DATE COLUMN (Matches Header Width: 22%) */}
+                <View className="w-[22%] flex-row items-center pl-1">
+                    <View
+                        className={`w-8 h-8 rounded-xl items-center justify-center ${
+                            isToday ? 'bg-white/20' : 'bg-[#F2EFE9]'
+                        }`}
                     >
-                        {item.dayString}
-                    </Text>
-
+                        <Text
+                            className={`text-sm font-extrabold ${
+                                isToday ? 'text-white' : 'text-[#2D312E]'
+                            }`}
+                        >
+                            {item.dayString}
+                        </Text>
+                    </View>
                     <Text
-                        className={`
-            text-xs mt-0.5 uppercase tracking-wider
-            ${isToday ? 'text-gray-300' : 'text-gray-400'}
-          `}
+                        className={`text-[11px] font-bold uppercase tracking-wider ml-1.5 ${
+                            isToday ? 'text-emerald-200' : 'text-[#8C827A]'
+                        }`}
                     >
                         {dayOfWeek}
                     </Text>
                 </View>
 
-                {/* PRAYER TIMES */}
+                {/* PRAYER TIMES COLUMNS (Matches Header Widths) */}
                 {item.prayers.map((prayer: any, idx: number) => {
                     const cleanTime = prayer.time.replace(/\s?(AM|PM)/gi, '');
                     return (
-                        <View key={idx} className="flex-1 items-center">
+                        <View key={idx} className="flex-1 items-center justify-center px-0.5">
                             <Text
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
                                 className={`
-                text-[13px] font-semibold
-                ${isToday ? 'text-white' : 'text-gray-800'}
-              `}
+                                    text-[12px] font-bold tracking-tight text-center
+                                    ${isToday ? 'text-white' : 'text-[#1C201D]'}
+                                `}
                             >
                                 {cleanTime}
                             </Text>
@@ -107,103 +115,86 @@ export const MonthlyTimetableModal: React.FC<MonthlyTimetableModalProps> = ({
             animationType="slide"
             presentationStyle="fullScreen"
             onRequestClose={onClose}
+            statusBarTranslucent={true}
         >
+            <StatusBar
+                barStyle="dark-content"
+                backgroundColor="transparent"
+                translucent={true}
+            />
+
             <View
                 style={{
                     flex: 1,
-                    backgroundColor: '#F6F6F7',
+                    backgroundColor: '#FAF9F5',
                     paddingTop: insets.top,
                 }}
             >
-                <View className="bg-white border-b border-gray-100 px-4 pt-2 pb-5">
-
-                    {/* TOP HEADER */}
-                    <View className="flex-row justify-between items-start px-2 pt-2">
-                        <View className="flex-1 pr-4">
-                            <Text className="text-[30px] font-black tracking-tight text-black">
-                                Prayer Times
-                            </Text>
-
-                            <Text className="text-base font-semibold text-gray-700 mt-1">
-                                {currentMonthName}
-                            </Text>
-
-                            <Text className="text-sm text-gray-400 mt-1">
-                                {cityName}
+                {/* HEADER SECTION */}
+                <View className="bg-[#FAF9F5] px-4 pt-3 pb-3">
+                    {/* TOP ACTION BAR */}
+                    <View className="flex-row justify-between items-center pb-2">
+                        <View className="flex-row items-center bg-[#EFECE6] px-3 py-1 rounded-full border border-[#E2DDD3]">
+                            <Icon name="map-pin" size={12} color="#655E56" />
+                            <Text className="text-xs font-bold text-[#655E56] ml-1.5 uppercase tracking-wider">
+                                {cityName || 'Local Time'}
                             </Text>
                         </View>
 
                         <TouchableOpacity
                             onPress={onClose}
-                            className="
-        w-11 h-11
-        rounded-full
-        bg-gray-100
-        items-center
-        justify-center
-        border border-gray-200
-      "
+                            activeOpacity={0.7}
+                            className="w-9 h-9 rounded-full bg-[#EFECE6] items-center justify-center border border-[#E2DDD3]"
                         >
-                            <Icon name="x" size={20} color="#111" />
+                            <Icon name="x" size={18} color="#2D312E" />
                         </TouchableOpacity>
                     </View>
 
-                    {/* COLUMN HEADERS */}
-                    <View
-                        className="
-      flex-row items-center
-      mt-5
-      bg-gray-50
-      px-4 py-4
-      rounded-3xl
-      border border-gray-100
-    "
-                    >
-                        <View className="w-[18%]">
-                            <Text className="text-[12px] font-bold text-gray-500 uppercase tracking-wider">
+                    {/* TITLE & MONTH DISPLAY */}
+                    <View className="mt-1.5 flex-row justify-between items-end">
+                        <View>
+                            <Text className="text-[11px] font-extrabold uppercase tracking-[2px] text-[#104832]">
+                                Monthly Timetable
+                            </Text>
+                            <Text className="text-2xl font-black text-[#1C201D] mt-0.5 tracking-tight">
+                                {currentMonthName}
+                            </Text>
+                        </View>
+
+                        <View className="bg-[#104832]/10 px-3 py-1 rounded-lg border border-[#104832]/20">
+                            <Text className="text-xs font-bold text-[#104832]">
+                                30 Days
+                            </Text>
+                        </View>
+                    </View>
+
+                    {/* STICKY COLUMN HEADERS */}
+                    <View className="flex-row items-center mt-4 bg-[#EFECE6] px-2 py-3 rounded-2xl border border-[#E2DDD3]">
+                        {/* DATE COLUMN HEADER (22% Width) */}
+                        <View className="w-[22%] pl-2">
+                <Text
+                  variant='semibold'
+                  className="text-[10px]  text-[#7A7268] uppercase tracking-wider">
                                 Date
                             </Text>
                         </View>
 
-                        <View className="flex-1 items-center">
-                            <Text className="text-[11px] font-bold text-gray-500 uppercase">
-                                Fajr
-                            </Text>
-                        </View>
-
-                        <View className="flex-1 items-center">
-                            <Text className="text-[11px] font-bold text-gray-500 uppercase">
-                                Sunrise
-                            </Text>
-                        </View>
-
-                        <View className="flex-1 items-center">
-                            <Text className="text-[11px] font-bold text-gray-500 uppercase">
-                                Dhuhr
-                            </Text>
-                        </View>
-
-                        <View className="flex-1 items-center">
-                            <Text className="text-[11px] font-bold text-gray-500 uppercase">
-                                Asr
-                            </Text>
-                        </View>
-
-                        <View className="flex-1 items-center">
-                            <Text className="text-[11px] font-bold text-gray-500 uppercase">
-                                Maghrib
-                            </Text>
-                        </View>
-
-                        <View className="flex-1 items-center">
-                            <Text className="text-[11px] font-bold text-gray-500 uppercase">
-                                Isha
-                            </Text>
-                        </View>
+                        {/* PRAYER NAME HEADERS */}
+                        {['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((name, i) => (
+                            <View key={i} className="flex-1 items-center justify-center px-0.5">
+                                <Text
+                              numberOfLines={1}
+                              variant='semibold'
+                                    className="text-[9.5px]  text-[#7A7268] uppercase  text-center"
+                                >
+                                    {name}
+                                </Text>
+                            </View>
+                        ))}
                     </View>
                 </View>
 
-                {/* LIST */}
+                {/* TIMETABLE LIST */}
                 <FlatList
                     data={timetableData}
                     keyExtractor={(item) => item.dayString.toString()}
@@ -211,13 +202,14 @@ export const MonthlyTimetableModal: React.FC<MonthlyTimetableModalProps> = ({
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{
                         paddingHorizontal: 12,
-                        paddingBottom: insets.bottom + 24,
-                        paddingTop: 6,
+                        paddingTop: 4,
+                        /* EDGE-TO-EDGE NAV BAR PADDING */
+                        paddingBottom: Math.max(insets.bottom + 20, 36),
                     }}
                     initialScrollIndex={todayDay > 4 ? todayDay - 3 : 0}
                     getItemLayout={(_, index) => ({
-                        length: 74,
-                        offset: 74 * index,
+                        length: 64,
+                        offset: 64 * index,
                         index,
                     })}
                 />

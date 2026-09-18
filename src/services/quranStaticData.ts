@@ -4,7 +4,7 @@ import { SurahItem, JuzListItem } from "../screens/main/home/quran/QuranRowRende
 export const SURAH_LIST: SurahItem[] = [
   { id: 1, number: 1, name_ar: "الفَاتِحة", name_en: "Al-Fatihah", total_verses: 7 },
   { id: 2, number: 2, name_ar: "البَقَرَة", name_en: "Al-Baqarah", total_verses: 286 },
-  { id: 3, number: 3, name_ar: "آل عِمران", name_en: "Ali Imran", total_verses: 200 },
+  { id: 3, number: 3, name_ar: "آل عِمران", name_en: "Aal-E-Imran", total_verses: 200 },
   { id: 4, number: 4, name_ar: "النِّسَاء", name_en: "An-Nisa", total_verses: 176 },
   { id: 5, number: 5, name_ar: "المَائدة", name_en: "Al-Maidah", total_verses: 120 },
   { id: 6, number: 6, name_ar: "الأنعَام", name_en: "Al-Anam", total_verses: 165 },
@@ -63,7 +63,7 @@ export const SURAH_LIST: SurahItem[] = [
   { id: 59, number: 59, name_ar: "الحَشْر", name_en: "Al-Hashr", total_verses: 24 },
   { id: 60, number: 60, name_ar: "المُمْتَحَنَة", name_en: "Al-Mumtahanah", total_verses: 13 },
   { id: 61, number: 61, name_ar: "الصَّفّ", name_en: "As-Saff", total_verses: 14 },
-  { id: 62, number: 62, name_ar: "Jumuah", name_en: "Al-Jumuah", total_verses: 11 },
+  { id: 62, number: 62, name_ar: "الجُمُعَة", name_en: "Al-Jumuah", total_verses: 11 },
   { id: 63, number: 63, name_ar: "المُنَافِقُون", name_en: "Al-Munafiqun", total_verses: 11 },
   { id: 64, number: 64, name_ar: "التَّغَابُن", name_en: "At-Taghabun", total_verses: 18 },
   { id: 65, number: 65, name_ar: "الطَّلَاق", name_en: "At-Talaq", total_verses: 12 },
@@ -107,9 +107,9 @@ export const SURAH_LIST: SurahItem[] = [
   { id: 103, number: 103, name_ar: "العَصْر", name_en: "Al-Asr", total_verses: 3 },
   { id: 104, number: 104, name_ar: "الهُمَزَة", name_en: "Al-Humazah", total_verses: 9 },
   { id: 105, number: 105, name_ar: "الفِيل", name_en: "Al-Fil", total_verses: 5 },
-  { id: 106, number: 106, name_ar: "قُرَيْش", name_en: "Quraish", total_verses: 4 },
+  { id: 106, number: 106, name_ar: "قُرَيْش", name_en: "Quraysh", total_verses: 4 },
   { id: 107, number: 107, name_ar: "المَاعُون", name_en: "Al-Maun", total_verses: 7 },
-  { id: 108, number: 108, name_ar: "الكَوْثَر", name_en: "Al-Kauthar", total_verses: 3 },
+  { id: 108, number: 108, name_ar: "الكَوْثَر", name_en: "Al-Kawthar", total_verses: 3 },
   { id: 109, number: 109, name_ar: "الكَافِرُون", name_en: "Al-Kafirun", total_verses: 6 },
   { id: 110, number: 110, name_ar: "النَّصْر", name_en: "An-Nasr", total_verses: 3 },
   { id: 111, number: 111, name_ar: "المَسَد", name_en: "Al-Masad", total_verses: 5 },
@@ -117,6 +117,7 @@ export const SURAH_LIST: SurahItem[] = [
   { id: 113, number: 113, name_ar: "الفَلَق", name_en: "Al-Falaq", total_verses: 5 },
   { id: 114, number: 114, name_ar: "النَّاس", name_en: "An-Nas", total_verses: 6 }
 ];
+
 
 export const JUZ_LIST: JuzListItem[] = [
   { id: 1, juz_number: 1, start_page: 1, end_page: 21, surah_names: ["Al-Fatihah", "Al-Baqarah"], name_ar: "الجزء" },

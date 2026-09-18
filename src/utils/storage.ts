@@ -71,6 +71,7 @@ const KEYS = {
   SELECTED_RECITER: 'selected_reciter_id',
   KITAB_FONT_SIZE: 'kitab_font_size',
   FAVORITE_KITABS: 'favorite_kitabs_list',
+  NOTIFICATION_SETTINGS: 'prayer_notification_settings_v1',
 };
 
 //  Type-Safe Parameter Enums
@@ -124,10 +125,65 @@ export interface FavoriteKitabItem {
   timestamp: number;
 }
 
+export type AzanSoundKey = 'makkah' | 'madinah';
+
+export type PrayerNotificationMode =
+  | 'full_azan'      // Full-length azan via TrackPlayer (1–2.5 min)
+  | 'short_azan'     // ~30s clip via OS notification sound
+  | 'vibrate_wake'   // No sound; wakes screen + long vibration
+  | 'sound_only'     // OS default notification sound
+  | 'silent'         // Banner only, no sound/vibration
+  | 'off';           // Completely disabled for this prayer
+
+export type VibrationPattern = 'default' | 'strong' | 'long';
+
+export interface PerPrayerNotificationSetting {
+  enabled: boolean;
+  mode: PrayerNotificationMode;
+  sound: AzanSoundKey;
+}
+
+export interface PreAzanReminderSetting {
+  enabled: boolean;
+  minutesBefore: 5 | 10 | 15 | 30;
+}
+
+export interface PrayerNotificationSettings {
+  masterEnabled: boolean;
+  vibrationEnabled: boolean;
+  vibrationPattern: VibrationPattern;
+  preAzanReminder: PreAzanReminderSetting;
+  perPrayer: {
+    fajr: PerPrayerNotificationSetting;
+    sunrise: PerPrayerNotificationSetting;
+    dhuhr: PerPrayerNotificationSetting;
+    asr: PerPrayerNotificationSetting;
+    maghrib: PerPrayerNotificationSetting;
+    isha: PerPrayerNotificationSetting;
+  };
+}
+
 //  Default fallbacks Tailored for global stability
 const DEFAULT_OFFSETS: ManualOffsets = { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
 const DEFAULT_FONT_SIZE = 20;
 const DEFAULT_KITAB_FONT_SIZE = 26;
+const DEFAULT_NOTIFICATION_SETTINGS: PrayerNotificationSettings = {
+  masterEnabled: true,
+  vibrationEnabled: true,
+  vibrationPattern: 'default',
+  preAzanReminder: {
+    enabled: false,
+    minutesBefore: 10,
+  },
+  perPrayer: {
+    fajr:    { enabled: true,  mode: 'vibrate_wake',  sound: 'makkah' },
+    sunrise: { enabled: false, mode: 'silent',     sound: 'makkah' },
+    dhuhr:   { enabled: true,  mode: 'vibrate_wake', sound: 'makkah' },
+    asr:     { enabled: true,  mode: 'vibrate_wake', sound: 'makkah' },
+    maghrib: { enabled: true,  mode: 'vibrate_wake',  sound: 'makkah' },
+    isha:    { enabled: true,  mode: 'vibrate_wake', sound: 'makkah' },
+  },
+};
 
 // Regional defaults Fallback to a central location if no regional data is set
 export const getRegionalLocationSettings = (): RegionalLocationSettings => {
@@ -334,4 +390,56 @@ export const toggleFavoriteKitab = (item: Omit<FavoriteKitabItem, 'timestamp'>):
 export const isKitabFavorite = (kitabId: string): boolean => {
   const currentList = getFavoriteKitabs();
   return currentList.some((k) => k.kitabId === kitabId);
+};
+
+export const getNotificationSettings = (): PrayerNotificationSettings => {
+  const raw = storage.getString(KEYS.NOTIFICATION_SETTINGS);
+  if (!raw) return DEFAULT_NOTIFICATION_SETTINGS;
+
+  try {
+    const parsed = JSON.parse(raw) as Partial<PrayerNotificationSettings>;
+
+    // Deep-merge with defaults so newly-added fields in future versions
+    // don't come back `undefined` for existing installs.
+    return {
+      ...DEFAULT_NOTIFICATION_SETTINGS,
+      ...parsed,
+      preAzanReminder: {
+        ...DEFAULT_NOTIFICATION_SETTINGS.preAzanReminder,
+        ...(parsed.preAzanReminder ?? {}),
+      },
+      perPrayer: {
+        ...DEFAULT_NOTIFICATION_SETTINGS.perPrayer,
+        ...(parsed.perPrayer ?? {}),
+      },
+    };
+  } catch {
+    return DEFAULT_NOTIFICATION_SETTINGS;
+  }
+};
+
+export const saveNotificationSettings = (settings: PrayerNotificationSettings) => {
+  storage.set(KEYS.NOTIFICATION_SETTINGS, JSON.stringify(settings));
+};
+
+// Convenience: reset to defaults (handy for a "Restore Defaults" button later)
+export const resetNotificationSettings = () => {
+  storage.set(KEYS.NOTIFICATION_SETTINGS, JSON.stringify(DEFAULT_NOTIFICATION_SETTINGS));
+};
+
+// Convenience: update only one prayer's notification config
+export const updatePerPrayerNotification = (
+  prayer: keyof PrayerNotificationSettings['perPrayer'],
+  patch: Partial<PerPrayerNotificationSetting>,
+) => {
+  const current = getNotificationSettings();
+  const next: PrayerNotificationSettings = {
+    ...current,
+    perPrayer: {
+      ...current.perPrayer,
+      [prayer]: { ...current.perPrayer[prayer], ...patch },
+    },
+  };
+  saveNotificationSettings(next);
+  return next;
 };

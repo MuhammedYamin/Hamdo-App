@@ -332,14 +332,14 @@ export default function CounterScreen() {
 
             {/* 1. FIXED BACKGROUND */}
             <LinearGradient
-                colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
-                locations={[0, 0.3, 0.6, 1]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1.2, y: 0.5 }}
+            colors={['#FFFFFF', '#C8E6C9', '#4CAF50', '#0e3611']}
+            locations={[0, 0.2, 0.42, 0.66]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0.1, y: 1 }}
                 style={{
                     position: 'absolute',
                     left: 0, right: 0, top: 0,
-                    height: SCREEN_HEIGHT * 0.6,
+                    height: SCREEN_HEIGHT * 0.4,
                 }}
             />
 
@@ -349,37 +349,98 @@ export default function CounterScreen() {
 
             <View className="flex-row justify-between items-center px-6  mb-9 mt-8">
                 <View className="flex-row items-center">
-                    <TouchableOpacity onPress={() => navigation.goBack()} className="w-10 h-10 bg-white/20 rounded-full items-center justify-center">
-                        <Icon name="arrow-left" size={20} color="white" />
-                    </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.goBack()}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 22,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: "#FFFFFF",
+                  borderWidth: 1,
+                  borderColor: "rgba(255, 255, 255, 0.65)",
+                  shadowColor: "#000000",
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.55,
+                  shadowRadius: 15,
+                  elevation: 7,
+                }}
+              >
+                <Icon name="arrow-left" size={22} color="black" />
+              </TouchableOpacity>
                 </View>
 
                 {/* Vibration and Sound Icons */}
                 <View className="flex-row items-center">
 
-                    {/* Vibrate Toggle */}
-                    <TouchableOpacity
-                        onPress={() => setIsVibrateEnabled(!isVibrateEnabled)}
-                        className={`mr-4 w-10 h-10 items-center justify-center rounded-full ${isVibrateEnabled ? 'bg-white/20' : 'bg-transparent'}`}
-                    >
-                        <Icon
-                            name={isVibrateEnabled ? "vibrate" : "vibrate-off"}
-                            size={22}
-                            color={isVibrateEnabled ? "white" : "rgba(255,255,255,0.4)"}
-                        />
-                    </TouchableOpacity>
+                  {/* Vibrate Toggle */}
+                  <TouchableOpacity
+                    onPress={() => setIsVibrateEnabled(!isVibrateEnabled)}
+                    activeOpacity={0.75}
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      alignItems: "center",
+                      justifyContent: "center",
 
-                    {/* Sound Toggle */}
-                    <TouchableOpacity
-                onPress={handleToggleSound}
-                className={`w-10 h-10 items-center justify-center rounded-full ${isSoundEnabled ? 'bg-white/20' : 'bg-transparent'}`}
-                    >
-                        <Icon
-                            name={isSoundEnabled ? "volume-high" : "volume-off"}
-                            size={22}
-                            color={isSoundEnabled ? "white" : "rgba(255,255,255,0.4)"}
-                        />
-                    </TouchableOpacity>
+                      backgroundColor: "#FFFFFF",
+                      borderWidth: 1,
+                      borderColor: "rgba(255, 255, 255, 0.65)",
+
+                      shadowColor: "#000000",
+                      shadowOffset: {
+                        width: 0,
+                        height: 4,
+                      },
+                      shadowOpacity: 0.55,
+                      shadowRadius: 15,
+                      elevation: 7,
+
+                      marginRight: 12,
+                    }}
+                  >
+                    <Icon
+                      name={isVibrateEnabled ? "vibrate" : "vibrate-off"}
+                      size={22}
+                      color={isVibrateEnabled ? "#173B1A" : "#9E9E9E"}
+                    />
+                  </TouchableOpacity>
+
+
+                  {/* Sound Toggle */}
+                  <TouchableOpacity
+                    onPress={handleToggleSound}
+                    activeOpacity={0.75}
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      alignItems: "center",
+                      justifyContent: "center",
+
+                      backgroundColor: "#FFFFFF",
+                      borderWidth: 1,
+                      borderColor: "rgba(255, 255, 255, 0.65)",
+
+                      shadowColor: "#000000",
+                      shadowOffset: {
+                        width: 0,
+                        height: 4,
+                      },
+                      shadowOpacity: 0.55,
+                      shadowRadius: 15,
+                      elevation: 7,
+                    }}
+                  >
+                    <Icon
+                      name={isSoundEnabled ? "volume-high" : "volume-off"}
+                      size={22}
+                      color={isSoundEnabled ? "#173B1A" : "#9E9E9E"}
+                    />
+                  </TouchableOpacity>
+
                 </View>
             </View>
 

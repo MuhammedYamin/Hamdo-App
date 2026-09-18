@@ -18,23 +18,23 @@ export type MainTabParamList = {
 }
 
 export type HomeStackParamList = {
-    HomeMain: undefined;
-    Qibla: undefined;
-    Kithab: undefined;
-    Prayer: undefined;
-    Counter: undefined;
-    Calender:undefined;
-    Quran: undefined;
-    Kitab: undefined;
+  HomeMain: undefined;
+  Qibla: undefined;
+  Prayer: undefined;
+  Counter: undefined;
+  Calender:undefined;
+  Quran: undefined;
+  Kitab: undefined;
+  Ilm: undefined;
   };
 
 export type ProfileStackParamList = {
-    ProfileMain: undefined;
-    Settings: undefined;
-    EditProfile: { userId: string };
-    About: undefined;
-    Terms: undefined;
-    Privacy: undefined;
+  ProfileMain: undefined;
+  Settings: undefined;
+  EditProfile: { userId: string };
+  About: undefined;
+  Terms: undefined;
+  Privacy: undefined;
 };
 
 export type EmadrasaStackParamList = {
@@ -58,3 +58,8 @@ export type KitabStackParamList = {
   KitabHome: undefined;
   KitabReader: undefined;
 }
+
+export type IlmStackParamList = {
+  IlmHome: undefined;
+  IlmReader: { slug: string };
+};

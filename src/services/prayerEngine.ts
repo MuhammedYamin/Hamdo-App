@@ -1,5 +1,5 @@
 import { Coordinates, CalculationMethod as AdhanMethods, PrayerTimes, Madhab, Prayer } from 'adhan';
-import { JuristicMethod, CalculationMethod, ManualOffsets } from '../utils/storage'; 
+import { JuristicMethod, CalculationMethod, ManualOffsets } from '../utils/storage';
 import { REGIONAL_LOCATION_DATA } from '../utils/regionalData';
 
 export interface CalculatedPrayer {
@@ -32,11 +32,11 @@ export const calculatePrayerTimes = (
   madhab: JuristicMethod,
   method: CalculationMethod,
   offsets: ManualOffsets,
-  timezoneId: string, 
+  timezoneId: string,
   regionalSettings: { enabled: boolean; country: string; state: string; district: string },
   targetDate: Date = new Date()
 ): CalculatedPrayer[] => {
-  
+
   let finalLat = latitude;
   let finalLng = longitude;
   let finalMethod = method;
@@ -46,7 +46,7 @@ export const calculatePrayerTimes = (
   // Cascade and intercept configurations dynamically if regional systems are active
   if (regionalSettings?.enabled && regionalSettings.country) {
     const countryConfig = REGIONAL_LOCATION_DATA[regionalSettings.country];
-    
+
     if (countryConfig) {
       // Auto-assign country-wide fallbacks natively
       if (countryConfig.defaultMethod) finalMethod = countryConfig.defaultMethod;
@@ -93,7 +93,7 @@ export const calculatePrayerTimes = (
   const timeFormatter = new Intl.DateTimeFormat('en-US', {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: true, 
+    hour12: true,
     timeZone: finalTimezone,
   });
 
@@ -106,7 +106,7 @@ export const calculatePrayerTimes = (
     return {
       name: p.name,
       Arabic: p.Arabic,
-      time: timeFormatter.format(new Date(finalizedTimestamp)), 
+      time: timeFormatter.format(new Date(finalizedTimestamp)),
       timestamp: finalizedTimestamp,
       isNext: false,
     };
@@ -121,7 +121,22 @@ export const calculatePrayerTimes = (
   }
 
   if (!nextPrayerFlagFound) {
-    results[0].isNext = true; 
+    // No prayer left today — compute tomorrow's Fajr for an accurate countdown.
+    const tomorrow = new Date(targetDate);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowRawTimes = new PrayerTimes(coordinates, tomorrow, params);
+    let tomorrowFajr = tomorrowRawTimes.timeForPrayer(Prayer.Fajr);
+    if (!tomorrowFajr) tomorrowFajr = new Date(tomorrow);
+
+    const fajrOffset = offsets.fajr + regionalOffsets.fajr;
+    const tomorrowFajrTimestamp = tomorrowFajr.getTime() + (fajrOffset * 60 * 1000);
+
+    results[0] = {
+      ...results[0],
+      time: timeFormatter.format(new Date(tomorrowFajrTimestamp)),
+      timestamp: tomorrowFajrTimestamp,
+      isNext: true,
+    };
   }
 
   return results;

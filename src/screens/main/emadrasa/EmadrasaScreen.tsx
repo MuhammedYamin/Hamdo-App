@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, TouchableOpacity, Image, ScrollView, Dimensions, Animated, ImageBackground } from 'react-native';
+import { View, TouchableOpacity, Image, ScrollView, Dimensions, Animated, ImageBackground, StatusBar } from 'react-native';
 import Text from '../../../components/TextWrapper';
 import LinearGradient from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -28,6 +29,9 @@ const EmadrasaContent = () => {
   // header text animation
  const fadeAnim = useRef(new Animated.Value(1)).current;
   const [showEnglish, setShowEnglish] = useState(true);
+  const { top } = useSafeAreaInsets();
+
+
 
   useEffect(() => {
     let isMounted = true;
@@ -65,43 +69,54 @@ const EmadrasaContent = () => {
 
 
   return (
-    <View className="flex-1 bg-[#121212]">
-      {/*  FIXED BACKGROUND */}
-      <LinearGradient
-        colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
-        locations={[0, 0.3, 0.6, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1.2, y: 0.5 }}
-        style={{
-          position: 'absolute',
-          left: 0, right: 0, top: 0,
-          height: SCREEN_HEIGHT * 0.5,
-        }}
+    <View className="flex-1 bg-white">
+
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="transparent"
+        translucent={true}
       />
 
-      {/*  FIXED HEADER */}
+
+
+
+      {/* FIXED HEADER */}
       <View className="flex-row justify-between items-center px-6 pt-3 pb-5 mt-10">
-          <Animated.View style={{ opacity: fadeAnim }}
-          className={"ml-3 "}
-          >
-      {showEnglish ? (
-        <Text variant='semibold' className="text-white text-center">
-          The journey of seeking {"\n"} knowledge starts here
-        </Text>
-      ) : (
-        <Text
-          variant="semibold"
-          className="text-white text-center"
-          style={{ writingDirection: 'rtl' }}
+        {/* Background Header Gradient */}
+        <LinearGradient
+          colors={['#FFFFFF', '#C8E6C9', '#4CAF50', '#0e3611']}
+          locations={[0, 0.05, 0.15, 0.30]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 0.9 }}
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 450 + top,
+          }}
+        />
+        <Animated.View
+          style={{ opacity: fadeAnim }}
+          className=" h-12 min-w-[200px] items-center justify-center"
         >
-          رحلة البحث عن المعرفة  تبدأ هنا
-        </Text>
-      )}
-    </Animated.View>
+          <Text
+            variant="semibold"
+            className={`text-black text-center ${
+              showEnglish ? 'text-base' : 'text-xl'
+            }`}
+            style={{ writingDirection: showEnglish ? 'ltr' : 'rtl' }}
+          >
+            {showEnglish
+              ? 'FAITH. GUIDANCE. PEACE'
+              : 'الإيمان. الهداية. السلام'}
+          </Text>
+        </Animated.View>
+
         <View className="flex-row items-center">
           <View className="items-end mr-2">
-            <Text variant='bold' className="text-white text-base leading-tight">Yamin</Text>
-            <Text variant='light' className="text-white/70 text-[10px]">Student</Text>
+            <Text variant="bold" className="text-white text-base leading-tight">Yamin</Text>
+            <Text variant="light" className="text-white/70 text-[10px]">Student</Text>
           </View>
           <Image
             source={require("../../../../assets/images/avatar.webp")}

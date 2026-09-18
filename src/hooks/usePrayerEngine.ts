@@ -13,9 +13,16 @@ import {
   CalculationMethod,
   ManualOffsets,
   getRegionalLocationSettings,
-  saveRegionalLocationSettings
+  saveRegionalLocationSettings,
+  getNotificationSettings,
+    saveNotificationSettings,
+    PrayerNotificationSettings,
 } from '../utils/storage';
 import { calculatePrayerTimes, CalculatedPrayer } from '../services/prayerEngine';
+import {
+  scheduleAllPrayerNotifications,
+  requestNotificationPermissions,
+} from '../services/prayerNotificationService';
 
 export interface RegionalLocationState {
   enabled: boolean;
@@ -25,26 +32,31 @@ export interface RegionalLocationState {
 }
 
 export const usePrayerEngine = () => {
-  //  Core State Hooks loaded  from MMKV
-  const [madhab, setMadhab] = useState<JuristicMethod>(getPrayerMadhab());
-  const [method, setMethod] = useState<CalculationMethod>(getPrayerMethod());
-  const [timezone, setTimezone] = useState<string>(getPrayerTimezone());
-  const [offsets, setOffsets] = useState<ManualOffsets>(getPrayerOffsets());
+  // Core State Hooks loaded from Storage
+  const [locationInfo, setLocationInfo] = useState(() => getPrayerCoordinates());
+  const [madhab, setMadhab] = useState<JuristicMethod>(() => getPrayerMadhab());
+  const [method, setMethod] = useState<CalculationMethod>(() => getPrayerMethod());
+  const [timezone, setTimezone] = useState<string>(() => getPrayerTimezone());
+  const [offsets, setOffsets] = useState<ManualOffsets>(() => getPrayerOffsets());
   const [prayers, setPrayers] = useState<CalculatedPrayer[]>([]);
   const [regionalLocation, setRegionalLocation] = useState<RegionalLocationState>(() => {
     const saved = getRegionalLocationSettings();
     return saved || { enabled: false, country: null, state: null, district: null };
   });
+  const [notificationSettings, setNotificationSettingsState] =
+    useState<PrayerNotificationSettings>(() => getNotificationSettings());
+
   const [secondsRemaining, setSecondsRemaining] = useState<number>(0);
+  const [totalIntervalSeconds, setTotalIntervalSeconds] = useState<number>(14400); // Default 4 hours
   const [currentDateString, setCurrentDateString] = useState<string>('');
-  const locationInfo = getPrayerCoordinates();
 
-  const stateRef = useRef({ locationInfo, madhab, method, offsets, timezone, regionalLocation });
+  const stateRef = useRef({ locationInfo, madhab, method, offsets, timezone, regionalLocation, notificationSettings });
+
   useEffect(() => {
-    stateRef.current = { locationInfo, madhab, method, offsets, timezone, regionalLocation };
-  }, [locationInfo, madhab, method, offsets, timezone, regionalLocation]);
+    stateRef.current = { locationInfo, madhab, method, offsets, timezone, regionalLocation, notificationSettings };
+  }, [locationInfo, madhab, method, offsets, timezone, regionalLocation, notificationSettings]);
 
-  // Wrapped in useCallback to prevent recursive re-runs across useEffect dependencies
+  // Recalculate prayer list from active configuration
   const runEngineRecalculation = useCallback((customState?: typeof stateRef.current) => {
     const activeState = customState || stateRef.current;
 
@@ -66,33 +78,78 @@ export const usePrayerEngine = () => {
     return freshPrayers;
   }, []);
 
+  // Compute remaining seconds AND total interval duration for accurate arc progress
   const computeNextPrayerCountdown = useCallback((activePrayers: CalculatedPrayer[]) => {
     const now = Date.now();
-    const activeNext = activePrayers.find(p => p.isNext);
+    const activeNextIndex = activePrayers.findIndex(p => p.isNext);
 
-    if (activeNext) {
+    if (activeNextIndex !== -1) {
+      const activeNext = activePrayers[activeNextIndex];
       const differenceInSeconds = Math.max(0, Math.floor((activeNext.timestamp - now) / 1000));
+
+      let previousTimestamp: number;
+      if (activeNextIndex > 0) {
+        previousTimestamp = activePrayers[activeNextIndex - 1].timestamp;
+      } else {
+        previousTimestamp = activeNext.timestamp - 9 * 3600 * 1000;
+      }
+
+      const totalSeconds = Math.max(1, Math.floor((activeNext.timestamp - previousTimestamp) / 1000));
+
       setSecondsRemaining(differenceInSeconds);
+      setTotalIntervalSeconds(totalSeconds);
+    } else if (activePrayers.length > 0) {
+      // All of today's prayers have passed (i.e. we're after Isha).
+      // Next prayer is tomorrow's Fajr — approximate it as today's Fajr + 24h.
+      const todayFajr = activePrayers[0];
+      const todayIsha = activePrayers[activePrayers.length - 1];
+      const nextFajrTimestamp = todayFajr.timestamp + 24 * 3600 * 1000;
+
+      const differenceInSeconds = Math.max(0, Math.floor((nextFajrTimestamp - now) / 1000));
+      const totalSeconds = Math.max(1, Math.floor((nextFajrTimestamp - todayIsha.timestamp) / 1000));
+
+      setSecondsRemaining(differenceInSeconds);
+      setTotalIntervalSeconds(totalSeconds);
     } else {
       setSecondsRemaining(3600);
+      setTotalIntervalSeconds(3600);
     }
   }, []);
-
-  // Synchronize human readable date title based on user-selected timezone
+  // Synchronize human-readable date title based on user-selected timezone
   useEffect(() => {
     const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' };
-    const dateStr = new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezone }).format(new Date());
-    setCurrentDateString(dateStr);
+    try {
+      const dateStr = new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezone }).format(new Date());
+      setCurrentDateString(dateStr);
+    } catch {
+      const dateStr = new Intl.DateTimeFormat('en-US', options).format(new Date());
+      setCurrentDateString(dateStr);
+    }
   }, [timezone]);
 
-  // Recalculate anytime a configuration state parameter or regional override updates
+  // Recalculate prayer schedule when state properties change
   useEffect(() => {
     const currentSetup = { locationInfo, madhab, method, offsets, timezone, regionalLocation };
     const updatedPrayers = runEngineRecalculation(currentSetup);
     computeNextPrayerCountdown(updatedPrayers);
-  }, [madhab, method, timezone, offsets, regionalLocation, runEngineRecalculation, computeNextPrayerCountdown]);
+  }, [locationInfo, madhab, method, timezone, offsets, regionalLocation, runEngineRecalculation, computeNextPrayerCountdown]);
 
-  // Clock dynamic interval loop ticking down every second safely using the Ref layout
+
+  // ── Reschedule notifications whenever prayers OR notification settings change
+  useEffect(() => {
+    if (prayers.length === 0) return;
+
+    scheduleAllPrayerNotifications(prayers, notificationSettings).catch((err) => {
+      console.error('[usePrayerEngine] Schedule notifications failed:', err);
+    });
+  }, [prayers, notificationSettings]);
+
+  // ── Request OS permission once on first mount
+  useEffect(() => {
+    requestNotificationPermissions().catch(() => {});
+  }, []);
+
+  // Clock dynamic interval ticking down every second
   useEffect(() => {
     const timerInterval = setInterval(() => {
       setSecondsRemaining((prev) => {
@@ -108,7 +165,7 @@ export const usePrayerEngine = () => {
     return () => clearInterval(timerInterval);
   }, [runEngineRecalculation, computeNextPrayerCountdown]);
 
-  // Core Mutator Setters
+  // Storage and State Update Actions
   const updateMadhab = (newMadhab: JuristicMethod) => {
     savePrayerMadhab(newMadhab);
     setMadhab(newMadhab);
@@ -133,7 +190,10 @@ export const usePrayerEngine = () => {
     setOffsets(newOffsets);
   };
 
-  //  Push changes cleanly to MMKV storage when actions run
+  const refreshLocationCoordinates = () => {
+    setLocationInfo(getPrayerCoordinates());
+  };
+
   const updateRegionalEnabled = (enabled: boolean) => {
     setRegionalLocation(prev => {
       const next = { ...prev, enabled };
@@ -186,7 +246,6 @@ export const usePrayerEngine = () => {
     });
   };
 
-  // Utility to determine the most specific location name to display based on current regional settings
   const getDynamicLocationName = () => {
     if (!regionalLocation.enabled) {
       return locationInfo.cityName;
@@ -203,10 +262,10 @@ export const usePrayerEngine = () => {
     return locationInfo.cityName;
   };
 
-
   return {
     prayers,
     secondsRemaining,
+    totalIntervalSeconds,
     currentDateString,
     cityName: getDynamicLocationName(),
     settings: {
@@ -215,16 +274,22 @@ export const usePrayerEngine = () => {
       timezone,
       offsets,
       regionalLocation,
+      notificationSettings,
     },
     actions: {
       updateMadhab,
       updateMethod,
       updateTimezone,
       adjustSingleOffset,
+      refreshLocationCoordinates,
       updateRegionalEnabled,
       updateRegionalCountry,
       updateRegionalState,
-      updateRegionalDistrict
-    }
+      updateRegionalDistrict,
+      updateNotificationSettings: (next: PrayerNotificationSettings) => {
+         saveNotificationSettings(next);
+         setNotificationSettingsState(next);
+       },
+    },
   };
 };

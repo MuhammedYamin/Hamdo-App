@@ -91,7 +91,7 @@ export default function QuranHomeScreen() {
   const tabWidth = containerWidth > 0 ? (containerWidth - 8) / TABS.length : 0;
   const currentScrollXRef = useRef(0);
   const currentTabIndexRef = useRef(0); // defaults to Surah
-
+  const inputRef = useRef<TextInput>(null);
 
 
   // Interpolate scroll position to indicator position (always used)
@@ -109,21 +109,18 @@ export default function QuranHomeScreen() {
 
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const unsubscribe = navigation.addListener('transitionEnd', () => {
       setIsReady(true);
-    }, 100);
-    return () => clearTimeout(timer);
-  }, []);
+    });
+    return unsubscribe;
+  }, [navigation]);
 
 
-  // Deferred initial render
   useFocusEffect(
     useCallback(() => {
-      // Load bookmarks and quick access (can be synchronous)
       setSavedBookmarks(getBookmarks());
       setQuickAccessSurahs(getQuickAccessList());
 
-      // Restore scroll position after render
       const timer = setTimeout(() => {
         if (horizontalPagerRef.current) {
           const offset = currentTabIndexRef.current * SCREEN_WIDTH;
@@ -133,18 +130,9 @@ export default function QuranHomeScreen() {
             setActiveTab(tab);
           }
         }
-      }, 50); // small delay to ensure list is ready
+      }, 50);
 
       return () => clearTimeout(timer);
-    }, []) // empty deps so it runs every focus
-  );
-
-
-  // Load bookmarks and quick access on focus
-  useFocusEffect(
-    useCallback(() => {
-      setSavedBookmarks(getBookmarks());
-      setQuickAccessSurahs(getQuickAccessList());
     }, [])
   );
 
@@ -272,27 +260,78 @@ export default function QuranHomeScreen() {
     [handleAudioPress]
   );
 
-  const renderEmptyTabState = (title: string, iconName: string) => (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 80 }}>
-      <View style={{ backgroundColor: "#ECFDF5", padding: 16, borderRadius: 999, marginBottom: 12 }}>
-        <Icon name={iconName} size={32} color="#059669" />
+  const renderEmptyTabState = (
+    title: string,
+    subtitle: string,
+    icon: string
+  ) => {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingVertical: 40 }}>
+        <View style={{ backgroundColor: "#ECFDF5", padding: 16, borderRadius: 999, marginBottom: 12 }}>
+          <Icon name={icon} size={32} color="#059669" />
+        </View>
+        <Text style={{ fontSize: 16, fontWeight: "600", color: "#1F2937", marginBottom: 4 }}>
+          {title}
+        </Text>
+        <Text style={{ fontSize: 13, color: "#6B7280", textAlign: "center", paddingHorizontal: 32 }}>
+          {subtitle}
+        </Text>
       </View>
-      <Text style={{ color: "#374151", fontSize: 16, marginBottom: 4, fontWeight: "500" }}>
-        {title}
-      </Text>
-      <Text style={{ color: "#9CA3AF", fontSize: 13 }}>Bookmark pages to access here</Text>
-    </View>
-  );
+    );
+  };
+
+  const getEmptyStateDetails = (tab: TabType, searchQuery: string) => {
+    if (searchQuery) {
+      return {
+        title: `No ${tab} Found`,
+        subtitle: `No results matching "${searchQuery}". Try a different keyword or number.`,
+        icon: "magnify-close",
+      };
+    }
+
+    switch (tab) {
+      case "Saved":
+        return {
+          title: "No Saved Pages",
+          subtitle: "Bookmark pages while reading to easily access them here.",
+          icon: "bookmark-outline",
+        };
+      case "Surah":
+        return {
+          title: "No Surahs Available",
+          subtitle: "Surah list could not be loaded at this time.",
+          icon: "book-open-variant",
+        };
+      case "Juz":
+        return {
+          title: "No Juz Available",
+          subtitle: "Juz list could not be loaded at this time.",
+          icon: "format-list-bulleted",
+        };
+      case "Audio":
+        return {
+          title: "No Recitations Available",
+          subtitle: "Audio recitations could not be loaded at this time.",
+          icon: "headphones",
+        };
+    }
+  };
 
   return (
     <View className="flex-1 bg-[#121212]">
       {/* Background Gradient */}
       <LinearGradient
-        colors={["#90c292", "#1B5E20", "#132C1D", "#121212"]}
-        locations={[0, 0.3, 0.6, 1]}
+      colors={['#FFFFFF', '#C8E6C9', '#4CAF50', '#0e3611']}
+        locations={[0, 0.2, 0.42, 0.66]}
         start={{ x: 0, y: 0 }}
-        end={{ x: 1.2, y: 0.5 }}
-        style={{ position: "absolute", left: 0, right: 0, top: 0, height: SCREEN_HEIGHT * 0.6 }}
+        end={{ x: 0.1, y: 1 }}
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: 0,
+          height: SCREEN_HEIGHT * 0.4
+        }}
       />
 
       <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
@@ -305,14 +344,36 @@ export default function QuranHomeScreen() {
                 navigation.goBack();
               });
             }}
-            className="w-10 h-10 bg-white/20 rounded-full items-center justify-center border border-white/10"
+            activeOpacity={0.55}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 22,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "#FFFFFF",
+              borderWidth: 1,
+              borderColor: "rgba(255, 255, 255, 0.65)",
+              shadowColor: "#000000",
+              shadowOffset: {
+                width: 0,
+                height: 4,
+              },
+              shadowOpacity: 0.55,
+              shadowRadius: 15,
+              elevation: 7,
+            }}
           >
-            <Icon name="arrow-left" size={20} color="white" />
+            <Icon
+              name="arrow-left"
+              size={22}
+              color="#0e3611"
+            />
           </TouchableOpacity>
 
           <Image
             source={QURAN_HEADER_ICON}
-            style={{ width: 200, height: 70, tintColor: "#FFFFFF" }}
+            style={{ width: 250, height: 75, tintColor: "#000000" }}
             resizeMode="contain"
           />
           <View className="w-10" />
@@ -338,18 +399,44 @@ export default function QuranHomeScreen() {
                   borderColor: "#F3F4F6",
                 }}
               >
-                {/* Search Bar */}
-                <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 6, paddingBottom: 12 }}>
-                  <View style={{ backgroundColor: "#ECFDF5", padding: 8, borderRadius: 12, alignItems: "center", justifyContent: "center" }}>
+                {/* Entire Search Row is now pressable */}
+                <Pressable
+                  onPress={() => inputRef.current?.focus()}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingHorizontal: 6,
+                    paddingBottom: 12,
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: "#ECFDF5",
+                      padding: 8,
+                      borderRadius: 12,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
                     <Icon name="magnify" size={20} color="#059669" />
                   </View>
+
                   <TextInput
+                    ref={inputRef}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
                     placeholder={PLACEHOLDERS[activeTab]}
                     placeholderTextColor="#9CA3AF"
-                    style={{ flex: 1, marginLeft: 14, padding: 0, fontSize: 13, fontWeight: "500", color: "#1F2937" }}
+                    style={{
+                      flex: 1,
+                      marginLeft: 14,
+                      paddingVertical: 8,
+                      fontSize: 13,
+                      fontWeight: "500",
+                      color: "#1F2937",
+                    }}
                   />
+
                   {searchQuery.length > 0 && (
                     <TouchableOpacity
                       onPress={() => {
@@ -357,23 +444,24 @@ export default function QuranHomeScreen() {
                         setSearchQuery("");
                       }}
                       style={{ padding: 6 }}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
                       <Icon name="close-circle" size={18} color="#9CA3AF" />
                     </TouchableOpacity>
                   )}
-                </View>
+                </Pressable>
 
                 <View style={{ height: 1, backgroundColor: "#F3F4F6", marginHorizontal: 6, marginBottom: 12 }} />
 
                 {/* Tabs Indicator Bar */}
                 <View
                   onLayout={(e) => {
-                      const measuredWidth = e.nativeEvent.layout.width;
-                      if (measuredWidth > 0) {
-                        setContainerWidth(measuredWidth);
-                        setIsMeasured(true);
-                      }
-                    }}
+                    const measuredWidth = e.nativeEvent.layout.width;
+                    if (measuredWidth > 0) {
+                      setContainerWidth(measuredWidth);
+                      setIsMeasured(true);
+                    }
+                  }}
                   style={{
                     flexDirection: "row",
                     backgroundColor: "#F3F4F6",
@@ -425,7 +513,7 @@ export default function QuranHomeScreen() {
                         width: tabWidth,
                         backgroundColor: "#047857",
                         borderRadius: 12,
-                        transform: [{ translateX: scrollTabPositionX }], // Only one animated value
+                        transform: [{ translateX: scrollTabPositionX }],
                         shadowColor: "#047857",
                         shadowOffset: { width: 0, height: 4 },
                         shadowOpacity: 0.25,
@@ -529,6 +617,8 @@ export default function QuranHomeScreen() {
                       trackRenderRow = renderAudioRow;
                     }
 
+                    const emptyDetails = getEmptyStateDetails(currentTabTrack as TabType, searchQuery);
+
                     return (
                       <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
                         {currentTabTrack === "Saved" ? (
@@ -548,8 +638,9 @@ export default function QuranHomeScreen() {
                             />
                           ) : (
                             renderEmptyTabState(
-                              searchQuery ? "No Matching Bookmarks" : "Saved Pages",
-                              "bookmark-outline"
+                              emptyDetails.title,
+                              emptyDetails.subtitle,
+                              emptyDetails.icon
                             )
                           )
                         ) : (
@@ -557,13 +648,24 @@ export default function QuranHomeScreen() {
                             data={trackData}
                             keyExtractor={(item, index) => String(item?.number ?? item?.id ?? index)}
                             renderItem={trackRenderRow}
-                            contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
+                            contentContainerStyle={{
+                              paddingHorizontal: 24,
+                              paddingBottom: 40,
+                              flexGrow: 1, // Ensures empty state centers vertically
+                            }}
                             showsVerticalScrollIndicator={false}
                             removeClippedSubviews={true}
                             initialNumToRender={6}
                             maxToRenderPerBatch={4}
                             windowSize={3}
                             updateCellsBatchingPeriod={40}
+                            ListEmptyComponent={
+                              renderEmptyTabState(
+                                emptyDetails.title,
+                                emptyDetails.subtitle,
+                                emptyDetails.icon
+                              )
+                            }
                             ListHeaderComponent={
                               currentTabTrack === "Surah" && searchQuery === "" ? (
                                 <View className="mb-3">

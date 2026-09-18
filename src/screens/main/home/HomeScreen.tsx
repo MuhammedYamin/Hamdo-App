@@ -9,6 +9,7 @@ import {
   Animated,
   ImageSourcePropType,
   StatusBar,
+  Pressable
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "react-native-linear-gradient";
@@ -71,10 +72,9 @@ const HomeScreen: React.FC = () => {
   const [index, setIndex] = useState<number>(0);
   const [topOffersIndex, setTopOffersIndex] = useState<number>(0);
   const navigation = useNavigation<HomeScreenNavigationProp>();
-  const insets = useSafeAreaInsets();
 
-
-
+  // 1. Destructure the top inset for accurate status bar spacing
+  const { top } = useSafeAreaInsets();
 
   // --- Interpolations ---
   const bannerOpacity = scrollY.interpolate({
@@ -102,17 +102,36 @@ const HomeScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, [index]);
 
-  // Fetch today's Hijri date using the custom hook
   const { day, monthName, year } = useTodayHijri();
 
   return (
     <View className="flex-1 bg-white">
+      {/* 1. Edge-to-Edge Translucent Status Bar */}
       <StatusBar
         barStyle="dark-content"
         backgroundColor="transparent"
         translucent={true}
       />
 
+      <LinearGradient
+        colors={[
+          'rgba(255, 255, 255, 0.95)',
+          'rgba(255, 255, 255, 0.6)',
+          'rgba(255, 255, 255, 0)'
+        ]}
+        locations={[0, 0.5, 1]}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: top,
+          zIndex: 10,
+        }}
+        pointerEvents="none"
+      />
+
+      {/* 3. Main Scrollable Content */}
       <Animated.ScrollView
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
@@ -122,43 +141,48 @@ const HomeScreen: React.FC = () => {
           { useNativeDriver: true }
         )}
       >
+        {/* Background Header Gradient */}
         <LinearGradient
-          colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
-          locations={[0, 0.3, 0.6, 1]}
+          colors={['#FFFFFF', '#C8E6C9', '#4CAF50', '#0e3611']}
+          locations={[0, 0.15, 0.32, 0.66]}
           start={{ x: 0, y: 0 }}
-          end={{ x: 1.2, y: 0.5 }}
+          end={{ x: 0, y: 0.9 }}
           style={{
             position: 'absolute',
-            left: 0, right: 0, top: 0,
-            height: 450
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 450 + top,
           }}
         />
-        {/* INDEX 0: HEADER + BANNER SECTION */}
-        <View>
 
-
-          {/* HEADER  */}
-          <View className="px-6 mt-12 flex-row justify-between items-center">
+        {/* Header Content pushed down dynamically below the status bar */}
+        <View style={{ paddingTop: top + 12 }}>
+          {/* HEADER */}
+          <View className="px-6 flex-row justify-between items-center mb-4">
             <TouchableOpacity onPress={() => navigation.navigate("Profile")}>
               <Image
                 source={require("../../../../assets/images/avatar.webp")}
-                className="w-12 h-12 rounded-full border-2 border-white/20"
+                className="w-14 h-14 rounded-full border-2 border-green-900"
               />
             </TouchableOpacity>
             <View className="flex-row items-center">
               <View className="items-end mr-3">
-                <Text variant="semibold" className="text-white text-xl tracking-tight">Loc</Text>
-                <Text variant="light" className="text-white/80 text-sm font-light">kota padukare</Text>
+                <Text variant="semibold" className="text-black text-xl tracking-tight">Home</Text>
+                <Text variant="light" className="text-black text-sm font-light">kota padukare</Text>
               </View>
               <Image
                 source={require("../../../../assets/images/icons/loc.webp")}
                 className="w-8 h-8"
                 resizeMode="contain"
+                style={{
+                  tintColor: "#000000",
+                }}
               />
             </View>
           </View>
 
-          {/* BANNER */}
+          {/* BANNER SECTION */}
           <Animated.View
             style={{ opacity: bannerOpacity, transform: [{ translateY: bannerTranslate }] }}
           >
@@ -191,6 +215,7 @@ const HomeScreen: React.FC = () => {
             </View>
           </Animated.View>
         </View>
+
         {/* INDEX 1:  LINKS SECTION */}
         <View className="bg-white rounded-t-[40px]">
           <View className="pt-6 px-3 pb-3">
@@ -289,19 +314,27 @@ const HomeScreen: React.FC = () => {
 
 
           {/* STORIES */}
-          <ImageBackground
-            source={require("../../../../assets/images/stories_banner.webp")}
-            className="w-full h-24 rounded-2xl overflow-hidden justify-center px-6 mb-6"
-            imageStyle={{ borderRadius: 16 }}
+          <Pressable
+            onPress={() => {
+              console.log(`[NAV] Islamic Stories pressed at ${Date.now()}`);
+              navigation.navigate("Ilm");
+            }}
+            className="mb-6"
           >
-            <Text className="text-white text-lg font-bold">
-              Islamic Stories
-            </Text>
+            <ImageBackground
+              source={require("../../../../assets/images/stories_banner.webp")}
+              className="w-full h-24 rounded-2xl overflow-hidden justify-center px-6"
+              imageStyle={{ borderRadius: 16 }}
+            >
+              <Text variant="semibold" className="text-white text-lg">
+                Ilm Space
+              </Text>
 
-            <Text className="text-white/60 text-xs">
-              more..
-            </Text>
-          </ImageBackground>
+              <Text className="text-white/60 text-xs">
+                more..
+              </Text>
+            </ImageBackground>
+          </Pressable>
 
 
           {/* PROMOTION */}

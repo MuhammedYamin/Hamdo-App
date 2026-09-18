@@ -459,7 +459,7 @@ const MushafPage = React.memo(({
         .mushaf-text {
           font-family: 'UthmanicFont', sans-serif;
           font-size: ${fontSize}px;
-          line-height: 2.1;
+          line-height: 1.8;
           color: ${textColor};
           text-align: justify;
           text-align-last: right;
@@ -710,7 +710,8 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
   const uiOpacity = useRef(new Animated.Value(1)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const pagerRef = useRef<PagerView>(null);
-
+  const [canInitialize, setCanInitialize] = useState(false);
+  const [sidesReady, setSidesReady] = useState(false);
   // Swipe locks
   const isSwipingRef = useRef(false);
   const pendingPageRef = useRef<number | null>(null);
@@ -748,6 +749,92 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
   const borderBg = isDark ? 'border-slate-800' : 'border-slate-100';
   const textColor = isDark ? 'text-slate-100' : 'text-slate-900';
   const iconColor = isDark ? '#94A3B8' : '#64748B';
+
+  const fetchSinglePageData = useCallback(async (pNum: number): Promise<ReaderAyah[]> => {
+    if (pageMemoryCache.has(pNum)) {
+      return pageMemoryCache.get(pNum)!;
+    }
+
+    const res = await fetchReaderContent('page', pNum);
+    if (res && res.length > 0) {
+      const verses = res[0].verses;
+      pageMemoryCache.set(pNum, verses);
+      return verses;
+    }
+
+    return [];
+  }, []);
+
+  const loadWindow = useCallback(
+    async (centerPage: number) => {
+      const pagesToLoad = [centerPage - 1, centerPage, centerPage + 1].filter(
+        (p) => p >= 1 && p <= TOTAL_MUSHAF_PAGES
+      );
+
+      const fetched: { [pNum: number]: ReaderAyah[] } = {};
+      await Promise.all(
+        pagesToLoad.map(async (p) => {
+          fetched[p] = await fetchSinglePageData(p);
+        })
+      );
+
+      setLoadedPages((prev) => ({ ...prev, ...fetched }));
+    },
+    [fetchSinglePageData]
+  );
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('transitionEnd', () => {
+      setCanInitialize(true);
+    });
+    return unsubscribe;
+  }, [navigation]);
+
+  useEffect(() => {
+    if (!canInitialize) return;
+    let cancelled = false;
+    const initReader = async () => {
+      try {
+        setLoading(true);
+        let targetPageNum = 1;
+        if (mode === 'page') {
+          targetPageNum = targetId;
+        } else if (mode) {
+          const initialData = await fetchReaderContent(mode, targetId);
+          if (initialData && initialData.length > 0) {
+            targetPageNum = initialData[0].pageNumber;
+          }
+        }
+        if (!cancelled) {
+          setCurrentPageNum(targetPageNum);
+          await loadWindow(targetPageNum);
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    initReader();
+    return () => { cancelled = true; };
+  }, [canInitialize, mode, targetId, loadWindow]);
+
+  useEffect(() => {
+    if (!loading) {
+      setSidesReady(false);
+      let frame1: number;
+      let frame2: number;
+      frame1 = requestAnimationFrame(() => {
+        frame2 = requestAnimationFrame(() => {
+          setSidesReady(true);
+        });
+      });
+      return () => {
+        cancelAnimationFrame(frame1);
+        if (frame2) cancelAnimationFrame(frame2);
+      };
+    }
+  }, [currentPageNum, loading]);
 
 
   useEffect(() => {
@@ -795,38 +882,9 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     [loadedPages]
   );
 
-  const fetchSinglePageData = useCallback(async (pNum: number): Promise<ReaderAyah[]> => {
-    if (pageMemoryCache.has(pNum)) {
-      return pageMemoryCache.get(pNum)!;
-    }
 
-    const res = await fetchReaderContent('page', pNum);
-    if (res && res.length > 0) {
-      const verses = res[0].verses;
-      pageMemoryCache.set(pNum, verses);
-      return verses;
-    }
 
-    return [];
-  }, []);
 
-  const loadWindow = useCallback(
-    async (centerPage: number) => {
-      const pagesToLoad = [centerPage - 1, centerPage, centerPage + 1].filter(
-        (p) => p >= 1 && p <= TOTAL_MUSHAF_PAGES
-      );
-
-      const fetched: { [pNum: number]: ReaderAyah[] } = {};
-      await Promise.all(
-        pagesToLoad.map(async (p) => {
-          fetched[p] = await fetchSinglePageData(p);
-        })
-      );
-
-      setLoadedPages((prev) => ({ ...prev, ...fetched }));
-    },
-    [fetchSinglePageData]
-  );
 
   // Jump page handler
   const handlePageJump = useCallback(
@@ -917,37 +975,6 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
     setIsSaved(nowSaved);
   }, [_currentSurahNumber, loadedPages, currentPageNum, surahName, scaleAnim, triggerHaptic]);
 
-  // Initializing Reader
-  useEffect(() => {
-    let cancelled = false;
-    const initReader = async () => {
-      try {
-        setLoading(true);
-        let targetPageNum = 1;
-
-        if (mode === 'page') {
-          targetPageNum = targetId;
-        } else if (mode) {
-          const initialData = await fetchReaderContent(mode, targetId);
-          if (initialData && initialData.length > 0) {
-            targetPageNum = initialData[0].pageNumber;
-          }
-        }
-        if (!cancelled) {
-          setCurrentPageNum(targetPageNum);
-          await loadWindow(targetPageNum);
-        }
-      } catch (e) {
-        console.error(e);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    initReader();
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, targetId, loadWindow]);
 
   useEffect(() => {
     const verses = loadedPages[currentPageNum];
@@ -1150,16 +1177,7 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
 
 
 
-  if (loading) {
-    return (
-      <SafeAreaView
-        style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
-        className="flex-1 items-center justify-center"
-      >
-        <ActivityIndicator size="large" color="#0F766E" />
-      </SafeAreaView>
-    );
-  }
+
 
   return (
     <SafeAreaView
@@ -1237,66 +1255,62 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
 
       {/* RTL PAGER VIEW WITH MUSHAF PAGES */}
       <View style={{ flex: 1, width: '100%', height: '100%' }}>
-            <PagerView
-              ref={pagerRef}
-              style={{ flex: 1, width: '100%', height: '100%' }}
-              initialPage={initialPageIndex}
-              offscreenPageLimit={1}
-              layoutDirection="ltr"
-              onPageScrollStateChanged={(e) => {
-                if (e.nativeEvent.pageScrollState === 'idle') {
-                  isSwipingRef.current = false;
-                  if (pendingPageRef.current !== null) {
-                    const pending = pendingPageRef.current;
-                    pendingPageRef.current = null;
-
-                    setCurrentPageNum(pending);
-
-                    let newTargetIndex = 1;
-                    if (pending === 1) newTargetIndex = 2;
-                    if (pending === TOTAL_MUSHAF_PAGES) newTargetIndex = 0;
-
-                    pagerRef.current?.setPageWithoutAnimation(newTargetIndex);
-                  }
-                } else {
-                  isSwipingRef.current = true;
-                }
-              }}
-              onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
-            >
-              {displayPages.map((pNum) => {
-                const pageVerses = loadedPages?.[pNum];
-
-                return (
-                  <View
-                    key={`mushaf-page-${pNum}`}
-                    style={{
-                      flex: 1,
-                      width: '100%',
-                      height: '100%',
-                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                    }}
-                  >
-                    {pageVerses ? (
-                      <MushafPage
-                        pageNum={pNum}
-                        verses={pageVerses}
-                        onToggleUi={toggleUi}
-                        onAyahLongPress={(payload: any) => handleAyahLongPress(pNum, payload)}
-                        fontSize={fontSize}
-                        theme={theme}
-                        isUiVisible={isUiVisible}
-                      />
-                    ) : (
-                      <View className="flex-1 items-center justify-center">
-                        <ActivityIndicator size="small" color="#0F766E" />
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
-            </PagerView>
+        {loading ? (
+          <View className="flex-1 items-center justify-center" style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}>
+            <ActivityIndicator size="large" color="#0F766E" />
           </View>
+        ) : (
+          <PagerView
+            ref={pagerRef}
+            style={{ flex: 1, width: '100%', height: '100%' }}
+            initialPage={initialPageIndex}
+            offscreenPageLimit={1}
+            layoutDirection="ltr"
+            onPageScrollStateChanged={(e) => {
+              if (e.nativeEvent.pageScrollState === 'idle') {
+                isSwipingRef.current = false;
+                if (pendingPageRef.current !== null) {
+                  const pending = pendingPageRef.current;
+                  pendingPageRef.current = null;
+                  setCurrentPageNum(pending);
+                  let newTargetIndex = 1;
+                  if (pending === 1) newTargetIndex = 2;
+                  if (pending === TOTAL_MUSHAF_PAGES) newTargetIndex = 0;
+                  pagerRef.current?.setPageWithoutAnimation(newTargetIndex);
+                }
+              } else {
+                isSwipingRef.current = true;
+              }
+            }}
+            onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
+          >
+            {displayPages.map((pNum) => {
+              const isCenter = pNum === currentPageNum;
+              const pageVerses = (isCenter || sidesReady) ? loadedPages?.[pNum] : undefined;
+
+              return (
+                <View key={`mushaf-page-${pNum}`} style={{ flex: 1, width: '100%', height: '100%', backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}>
+                  {pageVerses ? (
+                    <MushafPage
+                      pageNum={pNum}
+                      verses={pageVerses}
+                      onToggleUi={toggleUi}
+                      onAyahLongPress={(payload) => handleAyahLongPress(pNum, payload)}
+                      fontSize={fontSize}
+                      theme={theme}
+                      isUiVisible={isUiVisible}
+                    />
+                  ) : (
+                    <View className="flex-1 items-center justify-center">
+                      <ActivityIndicator size="small" color="#0F766E" />
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </PagerView>
+        )}
+      </View>
 
       {/* FOOTER */}
       <Footer

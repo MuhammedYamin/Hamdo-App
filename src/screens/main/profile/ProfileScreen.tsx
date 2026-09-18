@@ -5,7 +5,6 @@ import {
   ScrollView,
   Image,
   TouchableOpacity,
-  SafeAreaView,
   ViewStyle,
   StatusBar,
   Modal,
@@ -126,7 +125,7 @@ const ProfileScreen: React.FC = () => {
 
   return (
     <View className="flex-1">
-      <SafeAreaView className="flex-1 bg-slate-50">
+      <View className="flex-1 bg-slate-50">
         <ScrollView showsVerticalScrollIndicator={false}
           contentContainerStyle={{
             paddingBottom: insets.bottom + 50
@@ -329,7 +328,7 @@ const ProfileScreen: React.FC = () => {
 
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </View>
   );
 };

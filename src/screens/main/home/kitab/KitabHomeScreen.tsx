@@ -9,6 +9,7 @@ import {
   ImageBackground,
   BackHandler,
   Animated,
+  Pressable
 } from "react-native";
 import { LinearGradient } from "react-native-linear-gradient";
 import { useNavigation, useIsFocused } from "@react-navigation/native";
@@ -72,7 +73,7 @@ export default function KitabHomeScreen() {
   const navigation = useNavigation<any>();
   const [searchQuery, setSearchQuery] = useState("");
   const [navStack, setNavStack] = useState<NavState[]>([{ type: "grid" }]);
-  const currentState = navStack[navStack.length - 1] || { type: "grid" };
+  const inputRef = useRef<TextInput>(null);
 
   // Lock rapid clicks during animation transition
   const isAnimatingRef = useRef(false);
@@ -314,25 +315,45 @@ export default function KitabHomeScreen() {
   return (
     <View className="flex-1 bg-[#121212]">
       <LinearGradient
-        colors={["#90c292", "#1B5E20", "#132C1D", "#121212"]}
-        locations={[0, 0.3, 0.6, 1]}
+      colors={['#FFFFFF', '#C8E6C9', '#4CAF50', '#0e3611']}
+        locations={[0, 0.2, 0.42, 0.66]}
         start={{ x: 0, y: 0 }}
-        end={{ x: 1.2, y: 0.5 }}
-        style={{ position: "absolute", left: 0, right: 0, top: 0, height: SCREEN_HEIGHT * 0.35 }}
+        end={{ x: 0.1, y: 1 }}
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: 0,
+          height: SCREEN_HEIGHT * 0.4
+        }}
       />
 
       <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
         <View className="relative flex-row items-center justify-between px-6 mb-10 mt-5 h-16">
           <TouchableOpacity
             onPress={handleTopBackPress}
-            className="z-10 w-10 h-10 bg-white/20 rounded-full items-center justify-center border border-white/10"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 22,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "#FFFFFF",
+              borderWidth: 1,
+              borderColor: "rgba(255, 255, 255, 0.65)",
+              shadowColor: "#000000",
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.55,
+              shadowRadius: 15,
+              elevation: 7,
+            }}
           >
-            <Icon name="arrow-left" size={20} color="white" />
+            <Icon name="arrow-left" size={22} color="black" />
           </TouchableOpacity>
           <View className="absolute left-0 right-0 items-center justify-center pointer-events-none">
             <Image
               source={KITAB_HEADER_ICON}
-              style={{ width: 280, height: 100, tintColor: "#FFFFFF" }}
+              style={{ width: 280, height: 110, tintColor: "#000000" }}
               resizeMode="contain"
             />
           </View>
@@ -343,46 +364,64 @@ export default function KitabHomeScreen() {
           <ImageBackground source={BG_IMAGE} resizeMode="cover" className="flex-1 w-full">
             <View style={{ paddingHorizontal: HORIZONTAL_PADDING, paddingTop: 20, flex: 1 }}>
               {/* Search Bar */}
-              <View
-                style={{
-                  backgroundColor: "#FFFFFF",
-                  borderRadius: 40,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  marginBottom: 16,
-                  shadowColor: "#047857",
-                  shadowOffset: { width: 0, height: 8 },
-                  shadowOpacity: 0.07,
-                  shadowRadius: 20,
-                  elevation: 5,
-                  borderWidth: 1,
-                  borderColor: "#F3F4F6",
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <View style={{ backgroundColor: "#ECFDF5", padding: 8, borderRadius: 40 }}>
-                    <Icon name="magnify" size={20} color="#059669" />
-                  </View>
-                  <TextInput
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    placeholder= "Search all kitabs..."
-                    placeholderTextColor="#9CA3AF"
-                    style={{ flex: 1, marginLeft: 12, padding: 0, fontSize: 13, fontWeight: "500", color: "#1F2937" }}
-                  />
-                  {searchQuery.length > 0 && (
-                    <TouchableOpacity
-                      onPress={() => {
-                        triggerHaptic();
-                        setSearchQuery("");
+              <Pressable
+                  onPress={() => inputRef.current?.focus()}
+                  style={{
+                    backgroundColor: "#FFFFFF",
+                    borderRadius: 40,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    marginBottom: 16,
+                    shadowColor: "#047857",
+                    shadowOffset: { width: 0, height: 8 },
+                    shadowOpacity: 0.07,
+                    shadowRadius: 20,
+                    elevation: 5,
+                    borderWidth: 1,
+                    borderColor: "#F3F4F6",
+                  }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <View
+                      style={{
+                        backgroundColor: "#ECFDF5",
+                        padding: 8,
+                        borderRadius: 40,
                       }}
-                      style={{ padding: 4 }}
                     >
-                      <Icon name="close-circle" size={18} color="#9CA3AF" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
+                      <Icon name="magnify" size={20} color="#059669" />
+                    </View>
+
+                    <TextInput
+                      ref={inputRef}
+                      value={searchQuery}
+                      onChangeText={setSearchQuery}
+                      placeholder="Search all kitabs..."
+                      placeholderTextColor="#9CA3AF"
+                      style={{
+                        flex: 1,
+                        marginLeft: 12,
+                        paddingVertical: 4, // Ensures the input target fills vertical space
+                        fontSize: 13,
+                        fontWeight: "500",
+                        color: "#1F2937",
+                      }}
+                    />
+
+                    {searchQuery.length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          triggerHaptic();
+                          setSearchQuery("");
+                        }}
+                        style={{ padding: 4 }}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <Icon name="close-circle" size={18} color="#9CA3AF" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </Pressable>
 
               {/* Content Area */}
               <View style={{ flex: 1 }}>
