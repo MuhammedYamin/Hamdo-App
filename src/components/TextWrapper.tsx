@@ -4,7 +4,6 @@ import {
   TextProps,
   StyleProp,
   TextStyle,
-  I18nManager,
 } from 'react-native';
 
 type Variant =
@@ -23,6 +22,7 @@ interface AppTextProps extends TextProps {
   className?: string;
 }
 
+// ─── Latin font stack ───
 const poppinsMap: Record<Variant, string> = {
   regular: 'Poppins-Regular',
   bold: 'Poppins-Bold',
@@ -33,31 +33,45 @@ const poppinsMap: Record<Variant, string> = {
   italic: 'Poppins-Italic',
 };
 
-const rawyMap: Record<Variant, string> = {
-  regular: 'VIPRawy-Regular',
-  bold: 'VIPRawy-Bold',
-  semibold: 'VIPRawy-Bold',
-  medium: 'VIPRawy-Regular',
-  light: 'VIPRawy-Thin',
-  thin: 'VIPRawy-Thin',
-  italic: 'VIPRawy-Regular',
+// ─── Arabic font stack (Tajawal) ───
+const tajawalMap: Record<Variant, string> = {
+  regular: 'Tajawal-Regular',
+  bold: 'Tajawal-Bold',
+  semibold: 'Tajawal-Bold',
+  medium: 'Tajawal-Regular',
+  light: 'Tajawal-Regular',
+  thin: 'Tajawal-Regular',
+  italic: 'Tajawal-Regular',
 };
+
+// ─── Arabic / Urdu / Persian Unicode range ───
+const RTL_CHARS =
+  /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+
+// Majority-based detection — a mostly-English paragraph containing ﷺ
+// stays in Poppins; a mostly-Arabic paragraph gets Tajawal + RTL.
+function isMostlyArabic(text: string): boolean {
+  const stripped = text.replace(/\s+/g, '');
+  if (stripped.length === 0) return false;
+  const matches = stripped.match(RTL_CHARS);
+  const count = matches ? matches.length : 0;
+  return count / stripped.length > 0.5;
+}
 
 export default function AppText({
   variant = 'regular',
-  arabic = false,
+  arabic,
   style,
   children,
   ...props
 }: AppTextProps) {
   const isArabic =
-    arabic ||
-    (typeof children === 'string' &&
-      /[\u0600-\u06FF]/.test(children));
+    arabic === true ||
+    (arabic === undefined &&
+      typeof children === 'string' &&
+      isMostlyArabic(children));
 
-  const fontFamily = isArabic
-    ? rawyMap[variant]
-    : poppinsMap[variant];
+  const fontFamily = isArabic ? tajawalMap[variant] : poppinsMap[variant];
 
   return (
     <RNText
