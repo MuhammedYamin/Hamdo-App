@@ -9,7 +9,6 @@ import {
   ScrollView,
   FlatList,
   Platform,
-  Switch,
   StyleSheet
 } from 'react-native';
 import TrackPlayer, {
@@ -147,32 +146,57 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
 
     const currentRequestId = ++activeRequestIdRef.current;
     setIsLoading(true);
-
     try {
       await TrackPlayer.reset();
-
       const audioUrl = getAyahAudioUrl(surahNumber, ayahNumber, selectedReciter.path);
-
       if (currentRequestId !== activeRequestIdRef.current) return;
-
       await TrackPlayer.add({
         id: `${surahNumber}-${ayahNumber}`,
         url: audioUrl,
         title: `${surahNameAr || `سورة ${surahNumber}`} - (آية ${ayahNumber})`,
         artist: `HAMDOO • ${selectedReciter.name}`,
       });
-
       if (currentRequestId !== activeRequestIdRef.current) {
         await TrackPlayer.reset();
         return;
       }
-
       await TrackPlayer.play();
     } catch (error) {
       console.error('[TrackPlayer] Error playing audio:', error);
-      setIsLoading(false);
+    } finally {
+      // ALWAYS clear loading — the state event is unreliable alone
+      if (currentRequestId === activeRequestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [surahNumber, ayahNumber, selectedReciter, surahNameAr]);
+
+  // Safety net: if isLoading is stuck for > 8s, force-clear it
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
+
+  // Preload the next ayah in the background for instant switching
+  useEffect(() => {
+    if (!visible || !surahNumber || !ayahNumber) return;
+    if (ayahNumber >= totalAyahsInSurah) return;
+
+    const nextUrl = getAyahAudioUrl(
+      surahNumber,
+      ayahNumber + 1,
+      selectedReciter.path
+    );
+    // Warm up the connection + OS cache
+    const controller = new AbortController();
+    fetch(nextUrl, { method: 'HEAD', signal: controller.signal }).catch(() => {
+      // Ignore — this is only a cache warmer
+    });
+    return () => controller.abort();
+  }, [visible, surahNumber, ayahNumber, totalAyahsInSurah, selectedReciter]);
 
   // Close Modal Handler
   const handleCloseModal = useCallback(async () => {
@@ -184,16 +208,19 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
 
   // Manage lifecycle & Auto-play when Ayah changes
   useEffect(() => {
+    // Capture the ref object itself — it's stable across renders
+    const requestIdRef = activeRequestIdRef;
+
     if (visible && surahNumber && ayahNumber) {
       loadAndPlayAudio();
     } else {
-      activeRequestIdRef.current++;
-      TrackPlayer.reset();
+      requestIdRef.current++;
+      TrackPlayer.reset().catch(() => {});
     }
 
     return () => {
-      activeRequestIdRef.current++;
-      TrackPlayer.reset();
+      requestIdRef.current++;
+      TrackPlayer.reset().catch(() => {});
     };
   }, [visible, surahNumber, ayahNumber, loadAndPlayAudio, selectedReciter]);
 
@@ -319,64 +346,94 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
             </ScrollView>
           </View>
 
-          <View className="flex-row items-center justify-between px-2">
-            <View className="items-center justify-center">
-              <Text
-                className={`text-[9px] font-semibold text-center leading-tight mb-0.5 ${
-                  isContinuous
-                    ? isDark ? 'text-teal-400' : 'text-teal-700'
-                    : isDark ? 'text-slate-400' : 'text-gray-400'
+          <View className="flex-row items-center justify-between px-4 mt-1">
+            {/* ── Left: Continuous play (loop) toggle ── */}
+            <TouchableOpacity
+              onPress={() => setIsContinuous(!isContinuous)}
+              activeOpacity={0.7}
+              className={`w-11 h-11 rounded-full items-center justify-center border ${
+                isContinuous
+                  ? 'bg-teal-700 border-teal-700'
+                  : isDark
+                  ? 'bg-slate-800 border-slate-700'
+                  : 'bg-gray-100 border-gray-200'
+              }`}
+            >
+              <MaterialCommunityIcons
+                name="repeat"
+                size={22}
+                color={isContinuous ? '#FFFFFF' : iconColor}
+              />
+            </TouchableOpacity>
+
+            {/* ── Center: prev / play-pause / next ── */}
+            <View className="flex-row items-center gap-2">
+              <TouchableOpacity
+                onPress={handlePreviousAyah}
+                disabled={isLoading || ayahNumber <= 1}
+                activeOpacity={0.7}
+                className={`w-12 h-12 rounded-full items-center justify-center ${
+                  isLoading || ayahNumber <= 1 ? 'opacity-30' : 'opacity-100'
                 }`}
               >
-                Auto Next Ayah
-              </Text>
-              <Switch
-                value={isContinuous}
-                onValueChange={(val) => setIsContinuous(val)}
-                trackColor={{ false: isDark ? '#334155' : '#CBD5E1', true: '#0F766E' }}
-                thumbColor={isContinuous ? '#14B8A6' : '#94A3B8'}
-                ios_backgroundColor={isDark ? '#334155' : '#CBD5E1'}
-                style={Platform.OS === 'ios' ? { transform: [{ scaleX: 0.7 }, { scaleY: 0.7 }] } : { transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
-              />
+                <MaterialCommunityIcons
+                  name="skip-previous"
+                  size={30}
+                  color={iconColor}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={togglePlayPause}
+                disabled={isLoading}
+                activeOpacity={0.85}
+                className="w-14 h-14 rounded-full bg-teal-700 items-center justify-center shadow-md"
+              >
+                {isLoading ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <MaterialCommunityIcons
+                    name={isPlaying ? 'pause' : 'play'}
+                    size={30}
+                    color="#FFFFFF"
+                    style={!isPlaying ? { marginLeft: 3 } : undefined}
+                  />
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleNextAyah}
+                disabled={isLoading || ayahNumber >= totalAyahsInSurah}
+                activeOpacity={0.7}
+                className={`w-12 h-12 rounded-full items-center justify-center ${
+                  isLoading || ayahNumber >= totalAyahsInSurah
+                    ? 'opacity-30'
+                    : 'opacity-100'
+                }`}
+              >
+                <MaterialCommunityIcons
+                  name="skip-next"
+                  size={30}
+                  color={iconColor}
+                />
+              </TouchableOpacity>
             </View>
 
-            <TouchableOpacity
-              onPress={handlePreviousAyah}
-              disabled={isLoading || ayahNumber <= 1}
-              className={`p-2 ${isLoading || ayahNumber <= 1 ? 'opacity-30' : 'opacity-100'}`}
-            >
-              <MaterialCommunityIcons name="skip-previous" size={32} color={iconColor} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={togglePlayPause}
-              disabled={isLoading}
-              className="w-14 h-14 rounded-full bg-teal-700 items-center justify-center shadow-md"
-            >
-              {isLoading ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <MaterialCommunityIcons
-                  name={isPlaying ? 'pause' : 'play'}
-                  size={32}
-                  color="#FFFFFF"
-                />
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={handleNextAyah}
-              disabled={isLoading || ayahNumber >= totalAyahsInSurah}
-              className={`p-2 ${isLoading || ayahNumber >= totalAyahsInSurah ? 'opacity-30' : 'opacity-100'}`}
-            >
-              <MaterialCommunityIcons name="skip-next" size={32} color={iconColor} />
-            </TouchableOpacity>
-
+            {/* ── Right: Reciter picker ── */}
             <TouchableOpacity
               onPress={() => setShowReciterPicker(true)}
-              className="p-2 items-center justify-center"
+              activeOpacity={0.7}
+              className={`w-11 h-11 rounded-full items-center justify-center border ${
+                isDark
+                  ? 'bg-slate-800 border-slate-700'
+                  : 'bg-gray-100 border-gray-200'
+              }`}
             >
-              <MaterialCommunityIcons name="account-voice" size={26} color={iconColor} />
+              <MaterialCommunityIcons
+                name="account-voice"
+                size={22}
+                color={iconColor}
+              />
             </TouchableOpacity>
           </View>
         </View>

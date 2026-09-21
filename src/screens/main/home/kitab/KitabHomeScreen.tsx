@@ -197,19 +197,31 @@ export default function KitabHomeScreen() {
   }, [navStack, popState, triggerHaptic, navigation]);
 
   const handleKitabSelect = useCallback(
-    (kitab: any) => {
+    (
+      kitab: any,
+      bookmark?: { itemId: string; lineIndex: number; _bookmarkTs: number },
+    ) => {
       triggerHaptic();
       const englishTitle =
-        kitab.titles?.en || kitab.title_en || kitab.title || kitab.name || "Untitled Kitab";
+        kitab.titles?.en ||
+        kitab.title_en ||
+        kitab.title ||
+        kitab.name ||
+        "Untitled Kitab";
       const arabicTitle =
         kitab.titles?.ar || kitab.title_ar || kitab.arabic_title || null;
+
       navigation.navigate("KitabReader", {
         kitabId: kitab.id || kitab._id,
         title: englishTitle,
         arabicTitle: arabicTitle,
+        // Forward only when present — reader treats absent as "open at top"
+        bookmarkItemId: bookmark?.itemId,
+        bookmarkLineIndex: bookmark?.lineIndex,
+        _bookmarkTs: bookmark?._bookmarkTs,
       });
     },
-    [triggerHaptic, navigation]
+    [triggerHaptic, navigation],
   );
 
   const filteredCategories = CATEGORIES.filter(
@@ -490,7 +502,7 @@ export default function KitabHomeScreen() {
                                 </Text>
                               </View>
                               <KitabListContainer
-                                key={`${state.category.categoryKey}-${isFocused}`}
+                                key={state.category.categoryKey}
                                 categoryKey={state.category.categoryKey}
                                 categoryTitle={state.category.title}
                                 searchQuery=""

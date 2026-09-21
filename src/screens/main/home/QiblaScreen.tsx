@@ -121,12 +121,21 @@ const navigation = useNavigation<any>();
         );
         setLoading(false);
       },
-      () => {
+      (error) => {
+        console.log("📍 GEO ERROR:", JSON.stringify(error, null, 2));
+        // error.code: 1=PERMISSION_DENIED, 2=POSITION_UNAVAILABLE, 3=TIMEOUT
         setPermissionDenied(true);
         setShowPermissionModal(true);
         setLoading(false);
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+      {
+          enableHighAccuracy: true,
+          timeout: 5000,
+          forceLocationManager: true,
+          forceRequestLocation: true,
+          showLocationDialog: true,
+          distanceFilter: 0,
+        }
     );
   };
 
@@ -197,6 +206,7 @@ const navigation = useNavigation<any>();
 
     Geolocation.getCurrentPosition(
       (pos) => {
+        console.log("📍 GEO SUCCESS:", pos.coords, "provider:", pos.provider);
         setAccuracy(pos.coords.accuracy);
         const direction = getQiblaDirection(
           pos.coords.latitude,
@@ -207,7 +217,15 @@ const navigation = useNavigation<any>();
         ReactNativeHapticFeedback.trigger("notificationSuccess");
       },
       () => setLoading(false),
-      { enableHighAccuracy: true, timeout: 5000 }
+      {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 10000,
+          forceLocationManager: true,
+          forceRequestLocation: true,
+          showLocationDialog: true,
+          distanceFilter: 0,
+        }
     );
   };
 

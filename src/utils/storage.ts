@@ -70,8 +70,8 @@ const KEYS = {
   READER_FONT_SIZE: 'reader_font_size',
   SELECTED_RECITER: 'selected_reciter_id',
   KITAB_FONT_SIZE: 'kitab_font_size',
-  FAVORITE_KITABS: 'favorite_kitabs_list',
   NOTIFICATION_SETTINGS: 'prayer_notification_settings_v1',
+  KITAB_BOOKMARKS: 'kitab_bookmarks_v1',
 };
 
 //  Type-Safe Parameter Enums
@@ -119,10 +119,15 @@ export interface BookmarkItem {
   timestamp: number;
 }
 
-export interface FavoriteKitabItem {
+
+export interface KitabBookmark {
+  id: string;              // `${kitabId}|${itemId}|${lineIndex}`
   kitabId: string;
-  kitabTitle?: string;
-  timestamp: number;
+  kitabTitle: string;
+  itemId: string;
+  lineIndex: number;
+  preview: string;
+  createdAt: number;
 }
 
 export type AzanSoundKey = 'makkah' | 'madinah';
@@ -358,39 +363,6 @@ export const saveKitabFontSize = (fontSize: number) => {
   storage.set(KEYS.KITAB_FONT_SIZE, fontSize);
 };
 
-// --- Kitab Favorites Management ---
-export const getFavoriteKitabs = (): FavoriteKitabItem[] => {
-  const json = storage.getString(KEYS.FAVORITE_KITABS);
-  if (!json) return [];
-  try {
-    return JSON.parse(json);
-  } catch {
-    return [];
-  }
-};
-
-export const toggleFavoriteKitab = (item: Omit<FavoriteKitabItem, 'timestamp'>): boolean => {
-  const currentList = getFavoriteKitabs();
-  const exists = currentList.some((k) => k.kitabId === item.kitabId);
-
-  let updatedList: FavoriteKitabItem[];
-  if (exists) {
-    updatedList = currentList.filter((k) => k.kitabId !== item.kitabId);
-  } else {
-    updatedList = [
-      { ...item, timestamp: Date.now() },
-      ...currentList,
-    ];
-  }
-
-  storage.set(KEYS.FAVORITE_KITABS, JSON.stringify(updatedList));
-  return !exists; // Returns true if added to favorites, false if removed
-};
-
-export const isKitabFavorite = (kitabId: string): boolean => {
-  const currentList = getFavoriteKitabs();
-  return currentList.some((k) => k.kitabId === kitabId);
-};
 
 export const getNotificationSettings = (): PrayerNotificationSettings => {
   const raw = storage.getString(KEYS.NOTIFICATION_SETTINGS);
@@ -441,5 +413,81 @@ export const updatePerPrayerNotification = (
     },
   };
   saveNotificationSettings(next);
+  return next;
+};
+
+// --- Kitab Line Bookmarks (v1) ---
+
+const buildKitabBookmarkId = (
+  kitabId: string,
+  itemId: string,
+  lineIndex: number,
+) => `${kitabId}|${itemId}|${lineIndex}`;
+
+export const getKitabBookmarks = (): KitabBookmark[] => {
+  const json = storage.getString(KEYS.KITAB_BOOKMARKS);
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveKitabBookmarks = (list: KitabBookmark[]) => {
+  storage.set(KEYS.KITAB_BOOKMARKS, JSON.stringify(list));
+};
+
+export const getKitabBookmarksForKitab = (kitabId: string): KitabBookmark[] => {
+  if (!kitabId) return [];
+  return getKitabBookmarks()
+    .filter((b) => b.kitabId === kitabId)
+    .sort((a, b) => b.createdAt - a.createdAt);
+};
+
+export const isKitabLineBookmarked = (
+  kitabId: string,
+  itemId: string,
+  lineIndex: number,
+): boolean => {
+  const id = buildKitabBookmarkId(kitabId, itemId, lineIndex);
+  return getKitabBookmarks().some((b) => b.id === id);
+};
+
+export const toggleKitabLineBookmark = (params: {
+  kitabId: string;
+  kitabTitle: string;
+  itemId: string;
+  lineIndex: number;
+  preview: string;
+}): { added: boolean; list: KitabBookmark[] } => {
+  const { kitabId, kitabTitle, itemId, lineIndex, preview } = params;
+  const id = buildKitabBookmarkId(kitabId, itemId, lineIndex);
+  const all = getKitabBookmarks();
+  const exists = all.some((b) => b.id === id);
+
+  const next: KitabBookmark[] = exists
+    ? all.filter((b) => b.id !== id)
+    : [
+        {
+          id,
+          kitabId,
+          kitabTitle,
+          itemId,
+          lineIndex,
+          preview,
+          createdAt: Date.now(),
+        },
+        ...all,
+      ];
+
+  saveKitabBookmarks(next);
+  return { added: !exists, list: next };
+};
+
+export const removeKitabBookmarkById = (id: string): KitabBookmark[] => {
+  const next = getKitabBookmarks().filter((b) => b.id !== id);
+  saveKitabBookmarks(next);
   return next;
 };
