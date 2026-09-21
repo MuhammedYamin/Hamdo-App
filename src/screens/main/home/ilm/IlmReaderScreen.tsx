@@ -141,7 +141,7 @@ const CurvedHeader = ({
 };
 
 // ─────────────────────────────────────────────
-// HERO — image or Hamdo logo fallback
+// HERO — image or Hamdoo logo fallback
 // ─────────────────────────────────────────────
 const Hero = ({ article }: { article: IlmArticleDetail }) => {
   const insets = useSafeAreaInsets();

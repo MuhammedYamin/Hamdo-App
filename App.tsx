@@ -237,7 +237,7 @@ export default function App() {
                           { color: isDark ? '#FFFFFF' : '#065F46' },
                         ]}
                       >
-                        Hamdo
+                        Hamdoo
                       </Text>
 
                       <Text

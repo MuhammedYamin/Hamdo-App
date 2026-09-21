@@ -141,7 +141,7 @@ export const PrayerNotificationSettingsPanel: React.FC<Props> = ({
               Enable Alarms & Reminders
             </Text>
             <Text className="text-amber-800 text-xs mt-0.5">
-              For accurate prayer times, allow Hamdo to set exact alarms. Tap
+              For accurate prayer times, allow Hamdoo to set exact alarms. Tap
               to open settings.
             </Text>
           </View>

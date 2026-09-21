@@ -14,7 +14,7 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function SplashScreen() {
   const navigation = useNavigation();
-  const [statusMessage, setStatusMessage] = useState('Preparing Hamdo...');
+  const [statusMessage, setStatusMessage] = useState('Preparing Hamdoo...');
 
   const scaleAnim = useRef(new Animated.Value(0.95)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -85,7 +85,7 @@ export default function SplashScreen() {
           <ActivityIndicator size="large" color="#E0F2FE" />
         </View>
         
-        <Animated.Text style={styles.titleText}>HAMDO</Animated.Text>
+        <Animated.Text style={styles.titleText}>HAMDOO</Animated.Text>
         <Animated.Text style={styles.subtitleText}>ISLAMIC LIFESTYLE APP</Animated.Text>
       </Animated.View>
 

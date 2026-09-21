@@ -1,4 +1,4 @@
-package com.hamdo
+package com.hamdoo
 
 import android.app.Application
 import com.facebook.react.PackageList

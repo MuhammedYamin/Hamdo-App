@@ -11,7 +11,7 @@ declare global {
 if (__DEV__) {
   Reactotron
     .configure({
-      name: 'Hamdo',
+      name: 'Hamdoo',
       host: '192.168.1.4',
     })
     .useReactNative({

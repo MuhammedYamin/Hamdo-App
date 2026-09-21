@@ -159,7 +159,7 @@ export const AyahAudioPlayerModal: React.FC<AyahAudioPlayerModalProps> = ({
         id: `${surahNumber}-${ayahNumber}`,
         url: audioUrl,
         title: `${surahNameAr || `سورة ${surahNumber}`} - (آية ${ayahNumber})`,
-        artist: `HAMDO • ${selectedReciter.name}`,
+        artist: `HAMDOO • ${selectedReciter.name}`,
       });
 
       if (currentRequestId !== activeRequestIdRef.current) {

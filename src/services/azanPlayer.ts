@@ -53,7 +53,7 @@ export async function playAzan(sound: AzanSoundKey): Promise<void> {
       id: `azan_${sound}_${Date.now()}`,
       url: AZAN_ASSETS[sound],
       title: sound === 'makkah' ? 'Azan — Makkah' : 'Azan — Madinah',
-      artist: 'Hamdo',
+      artist: 'Hamdoo',
       album: 'Prayer',
       isAzan: true, // custom field; useful if you filter tracks later
     });

@@ -901,7 +901,7 @@ const PrayerScreen = () => {
 
                       <View className="mt-auto pt-2 border-t border-[#eadcc5]">
                         <Text className="text-center text-[10px] uppercase tracking-[3px] text-[#000000] font-black">
-                          Hamdo App
+                          Hamdoo App
                         </Text>
                         <View className="flex-row justify-center items-center">
                           <Image
