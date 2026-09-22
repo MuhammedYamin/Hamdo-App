@@ -252,7 +252,7 @@ const MushafPage = React.memo(({
   verses,
   onToggleUi,
   onAyahLongPress,
-  fontSize = 26,
+  fontSize = 30,
   theme = 'light',
   isUiVisible,
 }: MushafPageProps) => {
@@ -270,7 +270,7 @@ const MushafPage = React.memo(({
 
         const targetTop = isUiVisible ? paddingTopWithUi : paddingTopNoUi;
         const targetBottom = isUiVisible ? paddingBottomWithUi : paddingBottomNoUi;
-        const badgeFontSize = Math.max(12, Math.round(fontSize * 0.85));
+        const badgeFontSize = Math.max(13, Math.round(fontSize * 0.95));
 
         const script = `
           (function() {
@@ -342,7 +342,7 @@ const MushafPage = React.memo(({
   const textColor = isDark ? '#f8fafc' : '#0f172a';
   const headerIconColor = isDark ? '#f1f5f9' : '#1e293b';
   const ayahBadgeColor = isDark ? '#f59e0b' : 'rgba(146, 64, 14, 0.85)';
-  const badgeFontSize = Math.max(12, Math.round(fontSize * 0.85));
+  const badgeFontSize = Math.max(13, Math.round(fontSize * 0.95));
 
 
 

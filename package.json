@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "waydroid": "waydroid session start > /dev/null 2>&1 & waydroid show-full-ui & until adb connect 192.168.240.112:5555 2>/dev/null | grep -q 'connected'; do sleep 1; done && npx react-native run-android",
-    "android": "~/Android/Sdk/emulator/emulator -avd Pixel_7 & sleep 8 && npx react-native run-android",
+    "android": "npx react-native run-android",
     "log": "react-native log-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",

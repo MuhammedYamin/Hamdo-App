@@ -22,7 +22,7 @@ import Text from '../../../components/TextWrapper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 
-import { usePrayerEngine } from '../../../hooks/usePrayerEngine';
+import { usePrayer } from '../../../context/PrayerContext';
 import { JuristicMethod, CalculationMethod } from '../../../utils/storage';
 import { WORLD_TIMEZONES } from '../../../utils/timezones';
 import { REGIONAL_LOCATION_DATA } from '../../../utils/regionalData';
@@ -30,7 +30,6 @@ import { MonthlyTimetableModal } from '../../../components/MonthlyPrayerTimeModa
 import { getPrayerCoordinates } from '../../../utils/storage';
 import { playAzan } from '../../../services/azanPlayer'; // adjust path
 import { PrayerNotificationSettingsPanel } from '../../../components/PrayerNotificationSettings';
-import { PrayerScreenSkeleton } from '../../../components/PrayerScreenSkeleton';
 
 const CustomDropdown = ({
   value,
@@ -154,10 +153,10 @@ const PrayerScreen = () => {
   const locationInfo = getPrayerCoordinates();
   const [isPreparingShare, setIsPreparingShare] = useState(false);
   const [alarmPermissionGranted, setAlarmPermissionGranted] = useState<boolean | null>(null);
+  const [showTester, setShowTester] = useState(false);
+  const { prayers, secondsRemaining, totalIntervalSeconds, currentDateString, cityName, settings, actions } = usePrayer();
 
-  const [isContentReady, setIsContentReady] = useState(false);
-  const contentFadeAnim = useRef(new Animated.Value(0)).current;
-
+const tapCountRef = useRef(0);
   const openSettings = () => {
     slideAnim.setValue(SCREEN_WIDTH);
     setIsSettingsVisible(true);
@@ -180,15 +179,7 @@ const PrayerScreen = () => {
     });
   };
 
-  const {
-      prayers = [],
-      secondsRemaining = 0,
-      currentDateString = '',
-      totalIntervalSeconds = 0,
-      cityName = '',
-      settings,
-      actions
-    } = usePrayerEngine();
+
 
   const activeNextPrayer = prayers.find(p => p.isNext) || prayers[0];
   const SIZE = 280;
@@ -202,17 +193,7 @@ const PrayerScreen = () => {
   const FAST_MODE = true;
   const progressAnim = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    if (prayers.length > 0 && !isContentReady) {
-      setIsContentReady(true);
-      Animated.timing(contentFadeAnim, {
-        toValue: 1,
-        duration: 280,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [prayers, isContentReady, contentFadeAnim]);
+
 
   useEffect(() => {
       if (!totalIntervalSeconds || totalIntervalSeconds <= 0) return;
@@ -450,10 +431,7 @@ const PrayerScreen = () => {
             className="w-full flex-1"
             imageStyle={{ opacity: 1 }}
         >
-        {!isContentReady ? (
-          <PrayerScreenSkeleton />
-        ) : (
-          <Animated.View style={{ flex: 1, opacity: contentFadeAnim }}>
+          <View style={{ flex: 1 }}>
               {/* TOP / COUNTDOWN CONTENT */}
               <View className="w-full items-center pt-4">
                 <Text className="text-gray-400 text-xs uppercase tracking-[3px]">
@@ -611,9 +589,21 @@ const PrayerScreen = () => {
                 </TouchableOpacity>
 
                 <View className="flex-1 items-center justify-center">
-                  <Text variant="bold" className="text-black uppercase text-xs tracking-widest text-center">
-                    Today
-                  </Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (!__DEV__) return;
+                      tapCountRef.current += 1;
+                      if (tapCountRef.current >= 5) {
+                        tapCountRef.current = 0;
+                        setShowTester(true);
+                      }
+                      setTimeout(() => { tapCountRef.current = 0; }, 1200);
+                    }}
+                  >
+                    <Text variant="bold" className="text-black uppercase text-xs tracking-widest text-center">
+                      Today
+                    </Text>
+                  </TouchableOpacity>
                 </View>
 
                 <TouchableOpacity
@@ -633,8 +623,7 @@ const PrayerScreen = () => {
                   </Text>
                 </TouchableOpacity>
                 </View>
-          </Animated.View>
-        )}
+          </View>
           </ImageBackground>
       </View>
 
@@ -695,7 +684,8 @@ const PrayerScreen = () => {
                 CustomDropdown={CustomDropdown}
                 alarmPermissionGranted={alarmPermissionGranted}
                 onRequestAlarmPermission={handleRequestAlarmPermission}
-              />
+                />
+                <View className="h-px bg-gray-100 my-4" />
                       {/* MADHAB CHOICE PICKER */}
                       <View className="mb-6">
                         <Text variant="semibold" className="text-gray-700 text-sm mb-2">Madhab</Text>
@@ -705,7 +695,8 @@ const PrayerScreen = () => {
                           onSelect={(val) => actions.updateMadhab(val)}
                           placeholder="Select Madhab"
                         />
-                      </View>
+                </View>
+                <View className="h-px bg-gray-100 my-4" />
 
                       {/* METHOD CHOICE PICKER */}
                       <View className="mb-6">
@@ -716,7 +707,8 @@ const PrayerScreen = () => {
                           onSelect={(val) => actions.updateMethod(val)}
                           placeholder="Select Calculation Method"
                         />
-                      </View>
+                </View>
+                <View className="h-px bg-gray-100 my-4" />
 
                       {/* TIMEZONE CHOICE PICKER */}
                       <View className="mb-6">
@@ -727,10 +719,11 @@ const PrayerScreen = () => {
                           onSelect={(val) => actions.updateTimezone(val)}
                           placeholder="Select Timezone"
                         />
-                      </View>
+                </View>
+                <View className="h-px bg-gray-100 my-4" />
 
                       {/* REGIONAL LOCAL SETTINGS MANAGER */}
-                      <View className="mb-6 bg-gray-50 p-4 rounded-3xl border border-gray-100">
+                      <View className="mb-6">
                         <View className="flex-row justify-between items-center mb-2">
                           <View className="flex-1 pr-4">
                             <Text variant="semibold" className="text-black text-sm">Enable Regional Timings</Text>
@@ -799,7 +792,8 @@ const PrayerScreen = () => {
                             )}
                           </View>
                         )}
-                      </View>
+                </View>
+                <View className="h-px bg-gray-100 my-4" />
 
                       {/* INCREMENTAL MINUTE OFFSET CONFIGURATOR */}
                       <View className="mb-6">
@@ -807,7 +801,9 @@ const PrayerScreen = () => {
                         <Text className="text-gray-500 text-xs mb-4">Adjust prayer timings manually in minutes</Text>
 
                         {(Object.keys(settings.offsets) as Array<keyof typeof settings.offsets>).map((prayerKey) => (
-                          <View key={prayerKey} className="flex-row justify-between items-center bg-gray-100 px-4 py-3 rounded-2xl mb-3">
+                          <View
+                            key={prayerKey}
+                            className="flex-row justify-between items-center py-3 border-b border-gray-100">
                             <Text variant="medium" className="text-black text-sm capitalize">{prayerKey}</Text>
                             <View className="flex-row items-center">
                               <TouchableOpacity
@@ -921,7 +917,6 @@ const PrayerScreen = () => {
                 </ViewShot>
               </View>
             )}
-
     </View>
 
 

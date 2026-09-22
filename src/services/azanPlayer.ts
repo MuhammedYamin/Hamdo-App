@@ -1,85 +1,114 @@
 // services/azanPlayer.ts
 
 import TrackPlayer, { Event, State } from 'react-native-track-player';
-import { setupTrackPlayer } from './audioService'; // adjust path to your existing file
+import { setupTrackPlayer } from './audioService';
 import { AzanSoundKey } from '../utils/storage';
 
-// ─── AZAN ASSETS ──────────────────────────────────────────────
-// These require() paths must point to files inside your JS bundle.
-// Put azan_makkah.mp3 and azan_madinah.mp3 in  assets/audio/
+// ─── AZAN ASSETS ─────────────────────────────────────────────
 const AZAN_ASSETS: Record<AzanSoundKey, any> = {
   makkah: require('../../assets/audio/azan_makkah.mp3'),
   madinah: require('../../assets/audio/azan_madinah.mp3'),
 };
 
-let isPlaying = false;
-let completionListenerAttached = false;
+// Debounce guard — prevents duplicate triggers from
+// (a) Notifee's DELIVERED + PRESS firing together
+// (b) Cold-start + warm-start handlers both running
+let azanRequestLocked = false;
+let completionAttached = false;
 
-// One-time listener: resets isPlaying when azan finishes naturally
 function attachCompletionListener() {
-  if (completionListenerAttached) return;
-  completionListenerAttached = true;
+  if (completionAttached) return;
+  completionAttached = true;
 
   TrackPlayer.addEventListener(Event.PlaybackState, (evt) => {
-    if (evt.state === State.Ended || evt.state === State.Stopped) {
-      isPlaying = false;
+    if (
+      evt.state === State.Ended ||
+      evt.state === State.Stopped ||
+      evt.state === State.None
+    ) {
+      azanRequestLocked = false;
+      console.log('[AzanPlayer] playback ended — lock released');
     }
   });
 }
 
-// ─── PUBLIC API ───────────────────────────────────────────────
+// ─── PUBLIC API ──────────────────────────────────────────────
 
 export async function playAzan(sound: AzanSoundKey): Promise<void> {
-  if (isPlaying) {
-    console.log('[AzanPlayer] Azan already playing, skipping');
+  // Debounce: ignore duplicates within a 3-second window
+  if (azanRequestLocked) {
+    console.log('[AzanPlayer] duplicate request within debounce — ignoring');
     return;
   }
+  azanRequestLocked = true;
+  setTimeout(() => {
+    // Auto-release the debounce after 3s even if playback never started.
+    // This keeps the lock from getting stuck on failure.
+    if (azanRequestLocked) {
+      console.log('[AzanPlayer] debounce auto-released after 3s');
+      azanRequestLocked = false;
+    }
+  }, 3000);
 
   try {
-    // 1. Ensure TrackPlayer is up
+    // Ensure player is warmed up
     const ready = await setupTrackPlayer();
     if (!ready) {
-      console.warn('[AzanPlayer] TrackPlayer not ready');
+      console.warn('[AzanPlayer] TrackPlayer not ready — bailing');
+      azanRequestLocked = false;
       return;
     }
 
     attachCompletionListener();
 
-    // 2. Stop any currently-playing Quran/audio (this clears the queue)
+    // ── 1. Hard reset the queue (clears position, state, stale tracks)
     await TrackPlayer.reset();
 
-    // 3. Add azan track and play
+    // ── 2. Set volume explicitly (some Android builds reset it on reset)
+    await TrackPlayer.setVolume(1.0);
+
+    // ── 3. Queue the azan
     await TrackPlayer.add({
       id: `azan_${sound}_${Date.now()}`,
       url: AZAN_ASSETS[sound],
       title: sound === 'makkah' ? 'Azan — Makkah' : 'Azan — Madinah',
       artist: 'Hamdoo',
       album: 'Prayer',
-      isAzan: true, // custom field; useful if you filter tracks later
+      isAzan: true,
     });
 
-    await TrackPlayer.setVolume(1.0);
+    // ── 4. Force position to 0 — protects against any cached position
+    await TrackPlayer.seekTo(0);
+
+    // ── 5. Start playback
     await TrackPlayer.play();
 
-    isPlaying = true;
-    console.log(`[AzanPlayer] Playing azan: ${sound}`);
+    console.log(`[AzanPlayer] ▶ playing azan: ${sound}`);
   } catch (err) {
-    console.error('[AzanPlayer] Failed to play azan:', err);
-    isPlaying = false;
+    console.error('[AzanPlayer] play failed:', err);
+    azanRequestLocked = false;
   }
 }
 
 export async function stopAzan(): Promise<void> {
-  if (!isPlaying) return;
   try {
     await TrackPlayer.reset();
+    console.log('[AzanPlayer]  stopped');
   } catch (err) {
-    console.error('[AzanPlayer] Stop error:', err);
+    console.error('[AzanPlayer] stop error:', err);
   } finally {
-    isPlaying = false;
+    azanRequestLocked = false;
+  }
+}
+
+export async function pauseAzan(): Promise<void> {
+  try {
+    await TrackPlayer.pause();
+  } catch (err) {
+    console.error('[AzanPlayer] pause error:', err);
   }
 }
 
 export function isAzanPlaying(): boolean {
-  return isPlaying;
+  return azanRequestLocked;
 }

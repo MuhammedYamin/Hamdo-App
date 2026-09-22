@@ -25,9 +25,13 @@ const REMINDER_PREFIX = 'pre_prayer_';
 // Native sound file names (must match android/app/src/main/res/raw/*)
 // On Android: no extension. On iOS: include .mp3.
 const AZAN_FILE: Record<AzanSoundKey, string> = {
-  makkah: 'azan_makkah',
-  madinah: 'azan_madinah',
+  makkah: 'azan_makkah_short',
+  madinah: 'azan_madinah_short',
 };
+// ─────────────── ADD NEAR THE TOP ───────────────
+export const SNOOZE_MINUTES = 5;
+export const ACTION_STOP_AZAN = 'stop_azan';
+export const ACTION_SNOOZE = 'snooze_prayer';
 
 // CHANNEL MANAGEMENT (Android only)
 // Android requires per-mode channels so the user can mute one without muting all.
@@ -73,7 +77,8 @@ export async function ensureNotificationChannels(): Promise<void> {
   await notifee.createChannel({
     id: 'prayer_sound_only',
     name: 'Notification Sound',
-    importance: AndroidImportance.DEFAULT,
+    importance: AndroidImportance.HIGH,
+    sound: 'default',
   });
 
   // 5. SILENT
@@ -204,6 +209,7 @@ async function scheduleSingleNotification(args: SingleNotifArgs): Promise<void> 
       body: `${arabic}  •  ${timeLabel}`,
       data: {
         prayerName,
+        arabic,
         mode,
         sound,
         timestamp: String(timestamp),
@@ -213,21 +219,34 @@ async function scheduleSingleNotification(args: SingleNotifArgs): Promise<void> 
       android: {
         channelId,
         category: AndroidCategory.ALARM,
-        importance: AndroidImportance.HIGH,
         visibility: AndroidVisibility.PUBLIC,
         pressAction: { id: 'default', launchActivity: 'default' },
         autoCancel: true,
         ongoing: false,
-        // ⚠️ Must exist as a drawable in android/app/src/main/res/drawable/
-        // If missing, Android shows a plain white square. Create a simple
-        // monochrome bell icon named ic_notification.png (white, transparent bg).
-        smallIcon: 'ic_notification',
+        smallIcon: 'ic_launcher',
+        largeIcon: 'ic_launcher',
+        color: '#31A55A',
+        timestamp: timestamp,
+        showTimestamp: true,
         vibrationPattern:
           settings.vibrationEnabled && mode !== 'silent'
             ? getVibrationPattern(settings.vibrationPattern)
             : undefined,
-        // NOTE: no `sound` here — the channel already defines it for short azan,
-        // and for full azan the audio comes from TrackPlayer.
+        actions: [
+          // Stop only makes sense when audio is actively playing (full_azan)
+          ...(mode === 'full_azan'
+            ? [
+                {
+                  title: 'Stop Azan',
+                  pressAction: { id: ACTION_STOP_AZAN },
+                },
+              ]
+            : []),
+          {
+            title: `Snooze ${SNOOZE_MINUTES} min`,
+            pressAction: { id: ACTION_SNOOZE },
+          },
+        ],
       },
       ios: {
         sound: iosSound,
@@ -257,7 +276,7 @@ async function scheduleReminderNotification(
         channelId: 'prayer_reminder',
         importance: AndroidImportance.DEFAULT,
         pressAction: { id: 'default', launchActivity: 'default' },
-        smallIcon: 'ic_notification',
+        smallIcon: 'ic_launcher',
       },
       ios: { sound: 'default' },
     },
@@ -298,4 +317,95 @@ function getVibrationPattern(
       case 'long':   return [500, 1000, 500, 1000];
       default:       return [300, 500, 300, 500, 300, 500];
   }
+}
+
+// ─────────────────────────────────────────────────────────
+// DEV ONLY — fire a single notification N seconds from now
+// ─────────────────────────────────────────────────────────
+export async function scheduleTestNotification(opts: {
+  mode: PrayerNotificationMode;
+  sound: AzanSoundKey;
+  delaySeconds?: number;
+  prayerName?: string;
+  vibrationPattern?: PrayerNotificationSettings['vibrationPattern'];
+}): Promise<string> {
+  const {
+    mode,
+    sound,
+    delaySeconds = 5,
+    prayerName = 'Test',
+    vibrationPattern = 'default',
+  } = opts;
+
+  await ensureNotificationChannels();
+
+  const timestamp = Date.now() + delaySeconds * 1000;
+
+  const settings: PrayerNotificationSettings = {
+    masterEnabled: true,
+    vibrationEnabled: true,
+    vibrationPattern,
+    preAzanReminder: { enabled: false, minutesBefore: 5 },
+    perPrayer: {
+      fajr:    { enabled: true, mode, sound },
+      sunrise: { enabled: false, mode: 'off', sound },
+      dhuhr:   { enabled: true, mode, sound },
+      asr:     { enabled: true, mode, sound },
+      maghrib: { enabled: true, mode, sound },
+      isha:    { enabled: true, mode, sound },
+    },
+  };
+
+  const id = `${PREFIX}TEST_${mode}_${timestamp}`;
+
+  await scheduleSingleNotification({
+    id,
+    prayerName,
+    arabic: 'الصلاة',
+    timeLabel: new Date(timestamp).toLocaleTimeString(),
+    timestamp,
+    mode,
+    sound,
+    settings,
+  });
+
+  return id;
+}
+
+// ─────────────── SNOOZE HELPER ───────────────
+export async function snoozePrayerFromNotification(
+  data: Record<string, any>,
+): Promise<void> {
+  const prayerName = data?.prayerName;
+  const mode = data?.mode as PrayerNotificationMode | undefined;
+  const sound = data?.sound as AzanSoundKey | undefined;
+  if (!prayerName || !mode || !sound) return;
+
+  const timestamp = Date.now() + SNOOZE_MINUTES * 60_000;
+
+  const settings: PrayerNotificationSettings = {
+    masterEnabled: true,
+    vibrationEnabled: true,
+    vibrationPattern: 'default',
+    preAzanReminder: { enabled: false, minutesBefore: 5 },
+    perPrayer: {
+      fajr:    { enabled: true, mode, sound },
+      sunrise: { enabled: false, mode: 'off', sound },
+      dhuhr:   { enabled: true, mode, sound },
+      asr:     { enabled: true, mode, sound },
+      maghrib: { enabled: true, mode, sound },
+      isha:    { enabled: true, mode, sound },
+    },
+  };
+
+  await scheduleSingleNotification({
+    id: `${PREFIX}SNOOZE_${prayerName}_${timestamp}`,
+    prayerName,
+    arabic: data?.arabic || 'الصلاة',
+    timeLabel: new Date(timestamp).toLocaleTimeString(),
+    timestamp,
+    mode,
+    sound,
+    settings,
+  });
 }

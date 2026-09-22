@@ -22,10 +22,11 @@ import LottieView from "lottie-react-native";
 import Text from "../../../components/TextWrapper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 export default function QiblaScreen() {
-const navigation = useNavigation<any>();
+  const navigation = useNavigation<any>();
 
   const [heading, setHeading] = useState(0);
   const [qibla, setQibla] = useState(0);
@@ -44,7 +45,7 @@ const navigation = useNavigation<any>();
 
   const lastHeading = useRef(0);
   const IS_ALIGNED_STATE = useRef(false);
-  const qiblaRef = useRef(0); // Keep ref to avoid compass re-subscription
+  const qiblaRef = useRef(0);
   const isAlignedUI = heading === 1;
   const rotateAnim = useRef(new Animated.Value(0)).current;
 
@@ -52,21 +53,120 @@ const navigation = useNavigation<any>();
   const [permissionBlocked, setPermissionBlocked] = useState(false);
   const [showPermissionModal, setShowPermissionModal] = useState(false);
 
-  // Sync qibla ref
+  // ── Lifecycle guards ────────────────────────────────────────
+  const isMountedRef = useRef(true);
+  const enablerInFlightRef = useRef(false);
+  const enablerAttemptedRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      // stop compass safely
+      try {
+        CompassHeading.stop();
+      } catch {}
+    };
+  }, []);
+
   useEffect(() => {
     qiblaRef.current = qibla;
   }, [qibla]);
 
   useEffect(() => {
     initLocation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const triggerHaptic = useCallback(() => {
-    ReactNativeHapticFeedback.trigger("impactLight", {
-      enableVibrateFallback: true,
-      ignoreAndroidSystemSettings: false,
-    });
+    try {
+      ReactNativeHapticFeedback.trigger("impactLight", {
+        enableVibrateFallback: true,
+        ignoreAndroidSystemSettings: false,
+      });
+    } catch {}
   }, []);
+
+  // ── Safe wrappers ────────────────────────────────────────────
+
+  const safeSetState = <T,>(setter: (v: T) => void, v: T) => {
+    if (isMountedRef.current) setter(v);
+  };
+
+  /**
+   * Geolocation fetch with a JS-level hard timeout so we NEVER hang.
+   */
+  const fetchPosition = (options: any): Promise<any> =>
+    new Promise((resolve, reject) => {
+      let settled = false;
+      const hardMs = (options?.timeout || 15000) + 4000;
+      const hardTimer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject({ code: 3, message: "Hard JS timeout" });
+        }
+      }, hardMs);
+
+      try {
+        Geolocation.getCurrentPosition(
+          (pos) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(hardTimer);
+            resolve(pos);
+          },
+          (err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(hardTimer);
+            reject(err);
+          },
+          options
+        );
+      } catch (e) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(hardTimer);
+          reject(e);
+        }
+      }
+    });
+
+
+  const getBestLocation = async (): Promise<any> => {
+    // Attempt 1 — Fused
+    try {
+      const pos = await fetchPosition({
+        enableHighAccuracy: true,
+        timeout: 8000,
+        maximumAge: 60000,
+        showLocationDialog: true,
+        distanceFilter: 0,
+      });
+      console.log("📍 Fused OK:", pos?.coords, "provider:", pos?.provider);
+      return pos;
+    } catch (e1: any) {
+      console.log("📍 Fused failed:", e1?.code, e1?.message);
+    }
+
+    // Attempt 2 — Raw GPS only
+    try {
+      const pos = await fetchPosition({
+        enableHighAccuracy: true,
+        timeout: 20000,
+        maximumAge: 0,
+        forceLocationManager: true,
+        forceRequestLocation: true,
+        showLocationDialog: true,
+        distanceFilter: 0,
+      });
+      console.log("📍 GPS-only OK:", pos?.coords, "provider:", pos?.provider);
+      return pos;
+    } catch (e2: any) {
+      console.log("📍 GPS-only failed:", e2?.code, e2?.message);
+      throw e2;
+    }
+  };
 
   const requestLocationPermission = async (): Promise<boolean> => {
     try {
@@ -78,98 +178,118 @@ const navigation = useNavigation<any>();
       const result = await request(permission);
 
       if (result === RESULTS.GRANTED) {
-        setPermissionBlocked(false);
-        setPermissionDenied(false);
+        safeSetState(setPermissionBlocked, false);
+        safeSetState(setPermissionDenied, false);
         return true;
       }
 
-      if (result === RESULTS.BLOCKED) {
-        setPermissionBlocked(true);
-      } else {
-        setPermissionBlocked(false);
-      }
-
-      setPermissionDenied(true);
+      safeSetState(setPermissionBlocked, result === RESULTS.BLOCKED);
+      safeSetState(setPermissionDenied, true);
       return false;
     } catch (err) {
+      console.log("📍 permission request threw:", err);
       return false;
     }
   };
 
   const initLocation = async () => {
-    setLoading(true);
+    safeSetState(setLoading, true);
 
-    const granted = await requestLocationPermission();
+    try {
+      // 1. App permission
+      const granted = await requestLocationPermission();
+      if (!isMountedRef.current) return;
+      if (!granted) {
+        safeSetState(setShowPermissionModal, true);
+        safeSetState(setLoading, false);
+        return;
+      }
+      safeSetState(setShowPermissionModal, false);
 
-    if (!granted) {
-      setShowPermissionModal(true);
-      setLoading(false);
-      return;
+      // 2. Fetch — the OS-level "Turn on location?" dialog fires
+      //    automatically because showLocationDialog: true is set below.
+      const pos = await getBestLocation();
+      if (!isMountedRef.current) return;
+
+      const lat = pos?.coords?.latitude;
+      const lon = pos?.coords?.longitude;
+      const acc = pos?.coords?.accuracy;
+
+      if (
+        typeof lat !== "number" ||
+        typeof lon !== "number" ||
+        Number.isNaN(lat) ||
+        Number.isNaN(lon)
+      ) {
+        throw new Error("Invalid coordinates");
+      }
+
+      safeSetState(setAccuracy, acc ?? null);
+      safeSetState(setQibla, getQiblaDirection(lat, lon));
+      safeSetState(
+        setLocationInfo,
+        `Lat ${lat.toFixed(2)}, Lon ${lon.toFixed(2)}`
+      );
+      safeSetState(setPermissionDenied, false);
+    } catch (err) {
+      console.log("📍 initLocation failed:", err);
+      if (!isMountedRef.current) return;
+      safeSetState(setPermissionDenied, true);
+      safeSetState(setShowPermissionModal, true);
+    } finally {
+      if (isMountedRef.current) safeSetState(setLoading, false);
     }
-
-    setShowPermissionModal(false);
-
-    Geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude, accuracy: locAccuracy } = pos.coords;
-
-        setAccuracy(locAccuracy);
-        const direction = getQiblaDirection(latitude, longitude);
-        setQibla(direction);
-        setLocationInfo(
-          `Lat ${latitude.toFixed(2)}, Lon ${longitude.toFixed(2)}`
-        );
-        setLoading(false);
-      },
-      (error) => {
-        console.log("📍 GEO ERROR:", JSON.stringify(error, null, 2));
-        // error.code: 1=PERMISSION_DENIED, 2=POSITION_UNAVAILABLE, 3=TIMEOUT
-        setPermissionDenied(true);
-        setShowPermissionModal(true);
-        setLoading(false);
-      },
-      {
-          enableHighAccuracy: true,
-          timeout: 5000,
-          forceLocationManager: true,
-          forceRequestLocation: true,
-          showLocationDialog: true,
-          distanceFilter: 0,
-        }
-    );
   };
 
+  // ── Compass ────────────────────────────────────────────────
   useEffect(() => {
-    CompassHeading.start(
-      0.1,
-      ({ heading: rawHeading }: { heading: number }) => {
-        let nextHeading = rawHeading;
-        if (nextHeading - lastHeading.current > 180) lastHeading.current += 360;
-        if (nextHeading - lastHeading.current < -180)
-          lastHeading.current -= 360;
+    let started = false;
+    try {
+      CompassHeading.start(
+        0.1,
+        ({ heading: rawHeading }: { heading: number }) => {
+          if (!isMountedRef.current) return;
+          let nextHeading = rawHeading;
+          if (nextHeading - lastHeading.current > 180)
+            lastHeading.current += 360;
+          if (nextHeading - lastHeading.current < -180)
+            lastHeading.current -= 360;
 
-        const diff = Math.abs(nextHeading - lastHeading.current);
-        const filter = diff > 3 ? 0.8 : 0.1;
+          const diff = Math.abs(nextHeading - lastHeading.current);
+          const filter = diff > 3 ? 0.8 : 0.1;
 
-        const smoothed =
-          lastHeading.current + (nextHeading - lastHeading.current) * filter;
-        lastHeading.current = smoothed;
-        rotateAnim.setValue(smoothed);
+          const smoothed =
+            lastHeading.current +
+            (nextHeading - lastHeading.current) * filter;
+          lastHeading.current = smoothed;
+          rotateAnim.setValue(smoothed);
 
-        const qiblaDiff = Math.abs(rawHeading - qiblaRef.current);
-        const isTargeted = qiblaDiff < 5 || qiblaDiff > 355;
+          const qiblaDiff = Math.abs(rawHeading - qiblaRef.current);
+          const isTargeted = qiblaDiff < 5 || qiblaDiff > 355;
 
-        if (isTargeted !== IS_ALIGNED_STATE.current) {
-          IS_ALIGNED_STATE.current = isTargeted;
-          setHeading(isTargeted ? 1 : 0);
-          if (isTargeted) {
-            ReactNativeHapticFeedback.trigger("impactLight");
+          if (isTargeted !== IS_ALIGNED_STATE.current) {
+            IS_ALIGNED_STATE.current = isTargeted;
+            safeSetState(setHeading, isTargeted ? 1 : 0);
+            if (isTargeted) {
+              try {
+                ReactNativeHapticFeedback.trigger("impactLight");
+              } catch {}
+            }
           }
         }
-      }
-    );
+      );
+      started = true;
+    } catch (e) {
+      console.log("📍 CompassHeading start failed:", e);
+    }
 
-    return () => CompassHeading.stop();
+    return () => {
+      if (started) {
+        try {
+          CompassHeading.stop();
+        } catch {}
+      }
+    };
   }, []);
 
   const rotateDial = rotateAnim.interpolate({
@@ -200,35 +320,37 @@ const navigation = useNavigation<any>();
     }).start();
   }, [isLowAccuracy, showCalibration]);
 
-  const handleDoneCalibration = () => {
+  const handleDoneCalibration = async () => {
     setShowCalibration(false);
-    setLoading(true);
+    safeSetState(setLoading, true);
 
-    Geolocation.getCurrentPosition(
-      (pos) => {
-        console.log("📍 GEO SUCCESS:", pos.coords, "provider:", pos.provider);
-        setAccuracy(pos.coords.accuracy);
-        const direction = getQiblaDirection(
-          pos.coords.latitude,
-          pos.coords.longitude
-        );
-        setQibla(direction);
-        setLoading(false);
+    try {
+      const pos = await getBestLocation();
+      if (!isMountedRef.current) return;
+
+      const lat = pos?.coords?.latitude;
+      const lon = pos?.coords?.longitude;
+      if (
+        typeof lat !== "number" ||
+        typeof lon !== "number" ||
+        Number.isNaN(lat) ||
+        Number.isNaN(lon)
+      ) {
+        throw new Error("Invalid coordinates");
+      }
+
+      safeSetState(setAccuracy, pos.coords.accuracy ?? null);
+      safeSetState(setQibla, getQiblaDirection(lat, lon));
+      try {
         ReactNativeHapticFeedback.trigger("notificationSuccess");
-      },
-      () => setLoading(false),
-      {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 10000,
-          forceLocationManager: true,
-          forceRequestLocation: true,
-          showLocationDialog: true,
-          distanceFilter: 0,
-        }
-    );
+      } catch {}
+    } catch (err) {
+      console.log("📍 calibration refresh failed:", err);
+    } finally {
+      if (isMountedRef.current) safeSetState(setLoading, false);
+    }
   };
-
+  // ── UI ─────────────────────────────────────────────────────
   return (
     <View className="flex-1 bg-[#121212]">
       <LinearGradient
@@ -337,6 +459,9 @@ const navigation = useNavigation<any>();
                   <Text className="mt-2 text-gray-400 font-bold tracking-[5px] text-[10px] uppercase">
                     Finding Qibla...
                   </Text>
+                  <Text className="mt-4 text-[11px] text-gray-400 text-center px-8 leading-relaxed">
+                    Tip: Works best with WiFi on or near a window.
+                  </Text>
                 </View>
               ) : (
                 <View className="items-center w-full">
@@ -355,13 +480,11 @@ const navigation = useNavigation<any>();
                   </View>
 
                   <View className="w-[300px] h-[300px] items-center justify-center">
-                    {/* Fixed Lubber Line */}
                     <View className="absolute z-50 top-[-40] items-center">
                       <View className="w-1.5 h-10 bg-[#1B5E20] rounded-full shadow-lg shadow-green-900" />
                       <View className="w-3 h-3 bg-[#1B5E20] rounded-full mt-[-6] border-2 border-white" />
                     </View>
 
-                    {/* Compass Dial */}
                     <Animated.View
                       renderToHardwareTextureAndroid={true}
                       shouldRasterizeIOS={true}
@@ -379,7 +502,6 @@ const navigation = useNavigation<any>();
                         resizeMode="contain"
                       />
 
-                      {/* Qibla Marker */}
                       <View
                         style={{
                           position: "absolute",
@@ -441,7 +563,9 @@ const navigation = useNavigation<any>();
                       <Icon
                         name="transmission-tower"
                         size={13}
-                        color={accuracy && accuracy < 20 ? "#16A34A" : "#CA8A04"}
+                        color={
+                          accuracy && accuracy < 20 ? "#16A34A" : "#CA8A04"
+                        }
                       />
                       <Text className="text-[10px] font-bold text-gray-500 ml-2 uppercase tracking-[2px]">
                         {accuracy
@@ -554,8 +678,9 @@ const navigation = useNavigation<any>();
                 </Text>
 
                 <Text className="mt-4 text-gray-500 text-center text-sm leading-6 px-4">
-                  To calculate the exact angle from your current position to
-                  Makkah, we need your precise location.
+                  To calculate the exact angle from your position to Qibla, allow
+                  location access. For best accuracy, keep WiFi on — your phone
+                  will use it together with GPS.
                 </Text>
 
                 {!permissionBlocked ? (

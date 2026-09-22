@@ -15,8 +15,6 @@ import {
   getChannelIdForMode,
 } from '../services/prayerNotificationService';
 
-// Reuse the CustomDropdown from PrayerScreen — import it or re-declare
-// For now we'll accept it as a prop to avoid duplication
 interface Props {
   settings: PrayerNotificationSettings;
   onChange: (next: PrayerNotificationSettings) => void;
@@ -30,13 +28,17 @@ interface Props {
   onRequestAlarmPermission: () => void;
 }
 
-const MODE_OPTIONS: Array<{ label: string; value: PrayerNotificationMode }> = [
-  { label: 'Full Azan', value: 'full_azan' },
-  { label: '30s Azan', value: 'short_azan' },
-  { label: 'Vibrate + Wake', value: 'vibrate_wake' },
-  { label: 'Notification Sound', value: 'sound_only' },
-  { label: 'Silent', value: 'silent' },
-  { label: 'Off', value: 'off' },
+// ─── Modes with icons ────────────────────────────────────────
+const MODE_OPTIONS: Array<{
+  label: string;
+  value: PrayerNotificationMode;
+  icon: string;
+}> = [
+  { label: 'Full', value: 'full_azan', icon: 'volume-2' },
+  { label: '30s', value: 'short_azan', icon: 'volume-1' },
+  { label: 'Vibrate', value: 'vibrate_wake', icon: 'smartphone' },
+  { label: 'Sound', value: 'sound_only', icon: 'bell' },
+  { label: 'Silent', value: 'silent', icon: 'bell-off' },
 ];
 
 const SOUND_OPTIONS: Array<{ label: string; value: AzanSoundKey }> = [
@@ -44,17 +46,14 @@ const SOUND_OPTIONS: Array<{ label: string; value: AzanSoundKey }> = [
   { label: 'Madinah', value: 'madinah' },
 ];
 
-const REMINDER_OPTIONS: Array<{ label: string; value: 5 | 10 | 15 | 30 }> = [
+const REMINDER_OPTIONS = [
   { label: '5 minutes before', value: 5 },
   { label: '10 minutes before', value: 10 },
   { label: '15 minutes before', value: 15 },
   { label: '30 minutes before', value: 30 },
 ];
 
-const VIBRATION_OPTIONS: Array<{
-  label: string;
-  value: 'default' | 'strong' | 'long';
-}> = [
+const VIBRATION_OPTIONS = [
   { label: 'Default', value: 'default' },
   { label: 'Strong', value: 'strong' },
   { label: 'Long', value: 'long' },
@@ -72,19 +71,75 @@ const PRAYER_ROWS: Array<{
   { key: 'isha', label: 'Isha' },
 ];
 
-// ─── Small toggle (matches your existing style) ──────────────
+// ─── Primitives ──────────────────────────────────────────────
+const Divider = () => <View className="h-px bg-gray-100 my-4" />;
+
 const Toggle: React.FC<{ value: boolean; onToggle: () => void }> = ({
   value,
   onToggle,
 }) => (
   <TouchableOpacity
     onPress={onToggle}
+    activeOpacity={0.8}
     className={`w-12 h-7 rounded-full p-1 ${
       value ? 'bg-black items-end' : 'bg-gray-300 items-start'
     }`}
   >
     <View className="w-5 h-5 bg-white rounded-full shadow-sm" />
   </TouchableOpacity>
+);
+
+const Row: React.FC<{
+  label: string;
+  description?: string;
+  right: React.ReactNode;
+}> = ({ label, description, right }) => (
+  <View className="flex-row justify-between items-center">
+    <View className="flex-1 pr-4">
+      <Text variant="semibold" className="text-black text-sm">
+        {label}
+      </Text>
+      {description ? (
+        <Text className="text-gray-500 text-xs mt-0.5">{description}</Text>
+      ) : null}
+    </View>
+    {right}
+  </View>
+);
+
+// ─── Icon pill row for mode selection ────────────────────────
+const ModePills: React.FC<{
+  value: PrayerNotificationMode;
+  onChange: (v: PrayerNotificationMode) => void;
+}> = ({ value, onChange }) => (
+  <View className="flex-row flex-wrap gap-1.5 mt-3">
+    {MODE_OPTIONS.map((opt) => {
+      const active = value === opt.value;
+      return (
+        <TouchableOpacity
+          key={opt.value}
+          onPress={() => onChange(opt.value)}
+          activeOpacity={0.7}
+          className={`px-3 py-2 rounded-2xl border flex-row items-center ${
+            active ? 'bg-black border-black' : 'bg-white border-gray-200'
+          }`}
+        >
+          <Icon
+            name={opt.icon as any}
+            size={14}
+            color={active ? '#FFFFFF' : '#64748B'}
+          />
+          <Text
+            className={`text-[11px] ml-1.5 ${
+              active ? 'text-white font-semibold' : 'text-gray-600'
+            }`}
+          >
+            {opt.label}
+          </Text>
+        </TouchableOpacity>
+      );
+    })}
+  </View>
 );
 
 // ─── Main component ──────────────────────────────────────────
@@ -112,7 +167,6 @@ export const PrayerNotificationSettingsPanel: React.FC<Props> = ({
     });
   };
 
-  // Changing global sound updates all prayers
   const setGlobalSound = (sound: AzanSoundKey) => {
     const next = { ...settings.perPrayer };
     (Object.keys(next) as Array<keyof typeof next>).forEach((k) => {
@@ -125,7 +179,7 @@ export const PrayerNotificationSettingsPanel: React.FC<Props> = ({
 
   return (
     <View className="mb-6">
-      <Text variant="semibold" className="text-gray-700 text-sm mb-2">
+      <Text variant="semibold" className="text-gray-700 text-sm mb-3">
         Prayer Notifications
       </Text>
 
@@ -141,57 +195,47 @@ export const PrayerNotificationSettingsPanel: React.FC<Props> = ({
               Enable Alarms & Reminders
             </Text>
             <Text className="text-amber-800 text-xs mt-0.5">
-              For accurate prayer times, allow Hamdoo to set exact alarms. Tap
-              to open settings.
+              For accurate prayer times, allow Hamdoo to set exact alarms.
+              Tap to open settings.
             </Text>
           </View>
         </TouchableOpacity>
       )}
 
-      {/* MASTER TOGGLE */}
-      <View className="bg-gray-50 p-4 rounded-3xl border border-gray-100 mb-3">
-        <View className="flex-row justify-between items-center mb-3">
-          <View className="flex-1 pr-4">
-            <Text variant="semibold" className="text-black text-sm">
-              Enable Notifications
-            </Text>
-            <Text className="text-gray-500 text-xs mt-0.5">
-              Customize Azan and notification sounds for each prayer
-            </Text>
-          </View>
+      {/* Master toggle */}
+      <Row
+        label="Enable Notifications"
+        description="Customize Azan and sounds for each prayer"
+        right={
           <Toggle
             value={settings.masterEnabled}
             onToggle={() => update({ masterEnabled: !settings.masterEnabled })}
           />
-        </View>
-
+        }
+      />
 
       {settings.masterEnabled && (
         <>
-          {/* SOUND PICKER */}
-          <View className="mb-3">
-            <Text variant="semibold" className="text-gray-700 text-xs mb-2">
-              Azan Reciter
-            </Text>
-            <CustomDropdown
-              value={currentGlobalSound}
-              options={SOUND_OPTIONS}
-              onSelect={(val) => setGlobalSound(val as AzanSoundKey)}
-              placeholder="Select Azan Sound"
-            />
-          </View>
+          <Divider />
 
-          {/* PRE-AZAN REMINDER */}
-          <View className="bg-gray-50 p-4 rounded-3xl border border-gray-200 mb-3">
-            <View className="flex-row justify-between items-center">
-              <View className="flex-1 pr-4">
-                <Text variant="semibold" className="text-black text-sm">
-                  Pre-Azan Reminder
-                </Text>
-                <Text className="text-gray-500 text-xs mt-0.5">
-                  Get notified before prayer time
-                </Text>
-              </View>
+          {/* Azan Reciter */}
+          <Text variant="semibold" className="text-gray-700 text-sm mb-2">
+            Azan Reciter
+          </Text>
+          <CustomDropdown
+            value={currentGlobalSound}
+            options={SOUND_OPTIONS}
+            onSelect={(val) => setGlobalSound(val as AzanSoundKey)}
+            placeholder="Select Azan Sound"
+          />
+
+          <Divider />
+
+          {/* Pre-Azan Reminder */}
+          <Row
+            label="Pre-Azan Reminder"
+            description="Get notified before prayer time"
+            right={
               <Toggle
                 value={settings.preAzanReminder.enabled}
                 onToggle={() =>
@@ -203,135 +247,128 @@ export const PrayerNotificationSettingsPanel: React.FC<Props> = ({
                   })
                 }
               />
+            }
+          />
+          {settings.preAzanReminder.enabled && (
+            <View className="mt-3">
+              <CustomDropdown
+                value={settings.preAzanReminder.minutesBefore}
+                options={REMINDER_OPTIONS}
+                onSelect={(val) =>
+                  update({
+                    preAzanReminder: {
+                      ...settings.preAzanReminder,
+                      minutesBefore: val as 5 | 10 | 15 | 30,
+                    },
+                  })
+                }
+                placeholder="Select reminder time"
+              />
             </View>
+          )}
 
-            {settings.preAzanReminder.enabled && (
-              <View className="mt-3">
-                <CustomDropdown
-                  value={settings.preAzanReminder.minutesBefore}
-                  options={REMINDER_OPTIONS}
-                  onSelect={(val) =>
-                    update({
-                      preAzanReminder: {
-                        ...settings.preAzanReminder,
-                        minutesBefore: val as 5 | 10 | 15 | 30,
-                      },
-                    })
-                  }
-                  placeholder="Select reminder time"
-                />
-              </View>
-            )}
-          </View>
+          <Divider />
 
-          {/* VIBRATION */}
-          <View className="bg-gray-50 p-4 rounded-3xl border border-gray-200 mb-3">
-            <View className="flex-row justify-between items-center">
-              <View className="flex-1 pr-4">
-                <Text variant="semibold" className="text-black text-sm">
-                  Vibration
-                </Text>
-                <Text className="text-gray-500 text-xs mt-0.5">
-                  Vibrate on prayer notification
-                </Text>
-              </View>
+          {/* Vibration */}
+          <Row
+            label="Vibration"
+            description="Vibrate on prayer notification"
+            right={
               <Toggle
                 value={settings.vibrationEnabled}
                 onToggle={() =>
                   update({ vibrationEnabled: !settings.vibrationEnabled })
                 }
               />
+            }
+          />
+          {settings.vibrationEnabled && (
+            <View className="mt-3">
+              <CustomDropdown
+                value={settings.vibrationPattern}
+                options={VIBRATION_OPTIONS}
+                onSelect={(val) =>
+                  update({
+                    vibrationPattern: val as 'default' | 'strong' | 'long',
+                  })
+                }
+                placeholder="Vibration pattern"
+              />
             </View>
+          )}
 
-            {settings.vibrationEnabled && (
-              <View className="mt-3">
-                <CustomDropdown
-                  value={settings.vibrationPattern}
-                  options={VIBRATION_OPTIONS}
-                  onSelect={(val) =>
-                    update({ vibrationPattern: val as 'default' | 'strong' | 'long' })
-                  }
-                  placeholder="Vibration pattern"
-                />
-              </View>
-            )}
-          </View>
+          <Divider />
 
-          {/* PER-PRAYER LIST */}
-          <Text variant="semibold" className="text-gray-700 text-xs mt-4 mb-2">
+          {/* Per-prayer */}
+          <Text variant="semibold" className="text-gray-700 text-sm mb-1">
             Per Prayer
           </Text>
-          {PRAYER_ROWS.map(({ key, label }) => {
+          <Text className="text-gray-500 text-xs mb-3">
+            Choose how each prayer should notify you
+          </Text>
+
+          {PRAYER_ROWS.map(({ key, label }, index) => {
             const cfg = settings.perPrayer[key];
             return (
-              <View
-                key={key}
-                className="bg-gray-50 p-4 rounded-3xl border border-gray-200 mb-3"
-              >
-                <View className="flex-row justify-between items-center">
-                  <Text variant="semibold" className="text-black text-sm">
-                    {label}
-                  </Text>
-                  <Toggle
-                    value={cfg.enabled}
-                    onToggle={() =>
-                      updatePrayer(key, { enabled: !cfg.enabled })
-                    }
-                  />
-                </View>
-
-                {cfg.enabled && (
-                  <View className="mt-3">
-                    <CustomDropdown
-                      value={cfg.mode}
-                      options={MODE_OPTIONS}
-                      onSelect={(val) =>
-                        updatePrayer(key, {
-                          mode: val as PrayerNotificationMode,
-                        })
+              <View key={key}>
+                <Row
+                  label={label}
+                  right={
+                    <Toggle
+                      value={cfg.enabled}
+                      onToggle={() =>
+                        updatePrayer(key, { enabled: !cfg.enabled })
                       }
-                      placeholder="Select mode"
-
                     />
-                  </View>
-                )}
+                  }
+                />
+                {cfg.enabled && (
+                  <>
+                    <ModePills
+                      value={cfg.mode}
+                      onChange={(v) => updatePrayer(key, { mode: v })}
+                    />
 
-                {cfg.enabled && cfg.mode === 'sound_only' && Platform.OS === 'android' && (
-                  <TouchableOpacity
-                    onPress={() => openChannelSettings(getChannelIdForMode(cfg.mode, cfg.sound))}
-                    className="mt-3 bg-white border border-gray-200 rounded-2xl px-4 py-3 flex-row items-center justify-between"
-                  >
-                    <View className="flex-row items-center">
-                      <Icon name="music" size={16} color="#111" />
-                      <Text className="text-black text-sm ml-2">
-                        Choose Sound from System
-                      </Text>
-                    </View>
-                    <Icon name="external-link" size={14} color="#666" />
-                  </TouchableOpacity>
+                    {(cfg.mode === 'sound_only' ||
+                      cfg.mode === 'short_azan') &&
+                      Platform.OS === 'android' && (
+                        <TouchableOpacity
+                          onPress={() =>
+                            openChannelSettings(
+                              getChannelIdForMode(cfg.mode, cfg.sound),
+                            )
+                          }
+                          className="mt-3 bg-white border border-gray-200 rounded-2xl px-4 py-3 flex-row items-center justify-between"
+                        >
+                          <View className="flex-row items-center">
+                            <Icon
+                              name={
+                                cfg.mode === 'sound_only' ? 'music' : 'sliders'
+                              }
+                              size={16}
+                              color="#111"
+                            />
+                            <Text className="text-black text-sm ml-2">
+                              {cfg.mode === 'sound_only'
+                                ? 'Choose Sound from System'
+                                : 'Override Sound / Vibration'}
+                            </Text>
+                          </View>
+                          <Icon
+                            name="external-link"
+                            size={14}
+                            color="#666"
+                          />
+                        </TouchableOpacity>
+                      )}
+                  </>
                 )}
-                {cfg.enabled && cfg.mode === 'short_azan' && Platform.OS === 'android' && (
-                  <TouchableOpacity
-                    onPress={() => openChannelSettings(getChannelIdForMode(cfg.mode, cfg.sound))}
-                    className="mt-3 bg-white border border-gray-200 rounded-2xl px-4 py-3 flex-row items-center justify-between"
-                  >
-                    <View className="flex-row items-center">
-                      <Icon name="sliders" size={16} color="#111" />
-                      <Text className="text-black text-sm ml-2">
-                        Override Sound / Vibration
-                      </Text>
-                    </View>
-                    <Icon name="external-link" size={14} color="#666" />
-                  </TouchableOpacity>
-                )}
+                {index < PRAYER_ROWS.length - 1 && <Divider />}
               </View>
-
             );
           })}
-
         </>
-        )}
-        </View>
+      )}
     </View>
   );
 };

@@ -170,7 +170,7 @@ export interface PrayerNotificationSettings {
 
 //  Default fallbacks Tailored for global stability
 const DEFAULT_OFFSETS: ManualOffsets = { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
-const DEFAULT_FONT_SIZE = 20;
+const DEFAULT_FONT_SIZE = 28;
 const DEFAULT_KITAB_FONT_SIZE = 26;
 const DEFAULT_NOTIFICATION_SETTINGS: PrayerNotificationSettings = {
   masterEnabled: true,
@@ -181,12 +181,12 @@ const DEFAULT_NOTIFICATION_SETTINGS: PrayerNotificationSettings = {
     minutesBefore: 10,
   },
   perPrayer: {
-    fajr:    { enabled: true,  mode: 'vibrate_wake',  sound: 'makkah' },
+    fajr:    { enabled: true,  mode: 'sound_only', sound: 'makkah' },
     sunrise: { enabled: false, mode: 'silent',     sound: 'makkah' },
-    dhuhr:   { enabled: true,  mode: 'vibrate_wake', sound: 'makkah' },
-    asr:     { enabled: true,  mode: 'vibrate_wake', sound: 'makkah' },
-    maghrib: { enabled: true,  mode: 'vibrate_wake',  sound: 'makkah' },
-    isha:    { enabled: true,  mode: 'vibrate_wake', sound: 'makkah' },
+    dhuhr:   { enabled: true,  mode: 'sound_only', sound: 'makkah' },
+    asr:     { enabled: true,  mode: 'sound_only', sound: 'makkah' },
+    maghrib: { enabled: true,  mode: 'sound_only', sound: 'makkah' },
+    isha:    { enabled: true,  mode: 'sound_only', sound: 'makkah' },
   },
 };
 

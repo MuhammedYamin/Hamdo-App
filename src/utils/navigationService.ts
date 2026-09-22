@@ -11,16 +11,20 @@ export function navigate(name: string, params?: object) {
 
 
 export function navigateToAudioPlayer(surah?: any, reciter?: any) {
-  if (navigationRef.isReady()) {
-      navigationRef.navigate('MainTabs', {
-        screen: 'Home',
-        params: {
-          screen: 'Quran',
-          params: {
-            screen: 'AudioPlayer',
-            params: { surah, reciter },
-          },
-        },
-      });
-    }
+  if (!surah || typeof surah.number !== 'number') {
+    console.log('[NavService] navigateToAudioPlayer skipped — invalid surah');
+    return;
   }
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('MainTabs', {
+      screen: 'Home',
+      params: {
+        screen: 'Quran',
+        params: {
+          screen: 'AudioPlayer',
+          params: { surah, reciter },
+        },
+      },
+    });
+  }
+}

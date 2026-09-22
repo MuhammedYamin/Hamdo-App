@@ -49,7 +49,10 @@ type AudioPlayerRouteProp = RouteProp<
 >;
 
 // Fast verification with a 5-second timeout to prevent infinite spinning
-const verifyAudioUrl = async (url: string, timeoutMs = 5000): Promise<{ ok: boolean; isOffline: boolean }> => {
+const verifyAudioUrl = async (
+  url: string,
+  timeoutMs = 5000,
+): Promise<{ ok: boolean; isOffline: boolean }> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -67,10 +70,55 @@ const verifyAudioUrl = async (url: string, timeoutMs = 5000): Promise<{ ok: bool
   }
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// OUTER WRAPPER
+// Validates route params before mounting the heavy inner component.
+// No hooks are called conditionally — the inner component only mounts when
+// the params are known-good.
+// ─────────────────────────────────────────────────────────────────────────────
 export const AudioPlayerScreen = () => {
   const navigation = useNavigation();
   const route = useRoute<AudioPlayerRouteProp>();
-  const { surah: initialSurah } = route.params;
+
+  const params = route?.params as any;
+  const isValidSurah =
+    params?.surah &&
+    typeof params.surah === 'object' &&
+    typeof params.surah.number === 'number';
+
+  if (!isValidSurah) {
+    return (
+      <SafeAreaView
+        className="flex-1 bg-white items-center justify-center"
+        edges={['top', 'left', 'right', 'bottom']}
+      >
+        <StatusBar barStyle="dark-content" />
+        <Icon name="musical-notes-outline" size={48} color="#cbd5e1" />
+        <Text className="text-slate-500 text-base mt-4">Nothing playing</Text>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          className="mt-6 px-6 py-3 bg-emerald-700 rounded-2xl"
+          activeOpacity={0.8}
+        >
+          <Text className="text-white font-semibold">Go back</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
+  return <AudioPlayerScreenInner initialSurah={params.surah} />;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INNER SCREEN — all the real logic lives here.
+// Guaranteed valid `initialSurah` prop, so no runtime params checks inside.
+// ─────────────────────────────────────────────────────────────────────────────
+const AudioPlayerScreenInner = ({
+  initialSurah,
+}: {
+  initialSurah: SurahPageInfo;
+}) => {
+  const navigation = useNavigation();
 
   const isFallingBackRef = useRef(false);
   const isChangingTrackRef = useRef(false);
@@ -104,10 +152,11 @@ export const AudioPlayerScreen = () => {
 
   const currentAudioUrl = getSurahAudioUrl(
     currentSurah.number,
-    selectedReciter.serverUrl
+    selectedReciter.serverUrl,
   );
 
-  const { setCurrentlyPlayingSurah, setSelectedReciter: setContextReciter } = useAudioContext();
+  const { setCurrentlyPlayingSurah, setSelectedReciter: setContextReciter } =
+    useAudioContext();
 
   const surahFontCode = `surah${String(currentSurah.number).padStart(3, '0')}`;
   const cardSize = SCREEN_WIDTH - 64;
@@ -137,7 +186,6 @@ export const AudioPlayerScreen = () => {
     isRepeatSurahRef.current = isRepeatSurah;
   }, [isRepeatSurah]);
 
-  // Next / Previous Handlers
   const handleNextSurah = useCallback(async () => {
     if (isChangingTrackRef.current || currentSurah.number >= 114) return;
 
@@ -200,7 +248,7 @@ export const AudioPlayerScreen = () => {
     }
 
     showOfflineToast(
-      `Audio unavailable for ${selectedReciterRef.current.name}. Switched to Mishary Alafasy.`
+      `Audio unavailable for ${selectedReciterRef.current.name}. Switched to Mishary Alafasy.`,
     );
 
     setSelectedReciter(DEFAULT_FALLBACK_RECITER);
@@ -211,7 +259,6 @@ export const AudioPlayerScreen = () => {
     }, 1000);
   }, []);
 
-  // Event Listeners
   useTrackPlayerEvents(
     [Event.PlaybackQueueEnded, Event.PlaybackError],
     async (event) => {
@@ -235,7 +282,7 @@ export const AudioPlayerScreen = () => {
           await fallbackToDefaultReciter();
         }
       }
-    }
+    },
   );
 
   useEffect(() => {
@@ -243,7 +290,6 @@ export const AudioPlayerScreen = () => {
     handlePrevRef.current = handlePreviousSurah;
   }, [handleNextSurah, handlePreviousSurah]);
 
-  // Main Track Loading Logic
   const loadAndPlaySurah = useCallback(async () => {
     setIsLoadingTrack(true);
     try {
@@ -292,9 +338,9 @@ export const AudioPlayerScreen = () => {
       });
 
       setCurrentlyPlayingSurah(currentSurah);
-            if (setContextReciter) {
-              setContextReciter(selectedReciter);
-            }
+      if (setContextReciter) {
+        setContextReciter(selectedReciter);
+      }
 
       await TrackPlayer.play();
     } catch (error) {
@@ -309,7 +355,14 @@ export const AudioPlayerScreen = () => {
       setIsLoadingTrack(false);
       isChangingTrackRef.current = false;
     }
-  }, [currentSurah, selectedReciter, currentAudioUrl, fallbackToDefaultReciter, setContextReciter, setCurrentlyPlayingSurah]);
+  }, [
+    currentSurah,
+    selectedReciter,
+    currentAudioUrl,
+    fallbackToDefaultReciter,
+    setContextReciter,
+    setCurrentlyPlayingSurah,
+  ]);
 
   useEffect(() => {
     loadAndPlaySurah();
@@ -329,13 +382,13 @@ export const AudioPlayerScreen = () => {
         const currentTrack = await TrackPlayer.getActiveTrack();
         const targetTrackId = `surah-${currentSurah.number}-${selectedReciter.id}`;
 
-        // If track failed to load previously due to offline state, retry loading now
         if (!currentTrack || currentTrack.id !== targetTrackId) {
           await loadAndPlaySurah();
           return;
         }
 
-        const { position: currentPos, duration: currentDur } = await TrackPlayer.getProgress();
+        const { position: currentPos, duration: currentDur } =
+          await TrackPlayer.getProgress();
 
         if (
           currentState === State.Ended ||
@@ -414,7 +467,7 @@ export const AudioPlayerScreen = () => {
           }).start();
         }
       },
-    })
+    }),
   ).current;
 
   const cardOpacity = positionX.interpolate({
@@ -430,7 +483,7 @@ export const AudioPlayerScreen = () => {
     >
       <StatusBar barStyle="dark-content" />
 
-      {/* 1. Header Bar */}
+      {/* Header */}
       <View className="flex-row items-center justify-between px-6 py-2">
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -452,7 +505,7 @@ export const AudioPlayerScreen = () => {
         <View className="w-7" />
       </View>
 
-      {/* 2. Main Calligraphy Card */}
+      {/* Card */}
       <View className="items-center justify-center my-3">
         <Animated.View
           {...panResponder.panHandlers}
@@ -476,7 +529,10 @@ export const AudioPlayerScreen = () => {
 
             <View className="bg-emerald-950/70 px-3 py-1 rounded-full border border-emerald-700/40 flex-row items-center">
               <Icon name="mic-outline" size={12} color="#fcd34d" />
-              <Text className="text-amber-300/90 text-[10px] font-semibold tracking-wide ml-1.5" numberOfLines={1}>
+              <Text
+                className="text-amber-300/90 text-[10px] font-semibold tracking-wide ml-1.5"
+                numberOfLines={1}
+              >
                 {selectedReciter.name.split(' ')[0]}
               </Text>
             </View>
@@ -533,7 +589,6 @@ export const AudioPlayerScreen = () => {
           </Text>
         </View>
 
-        {/* Scrubber Bar */}
         <View className="mt-4">
           <TouchableWithoutFeedback onPress={handleScrubberPress}>
             <View className="h-6 justify-center">
@@ -560,7 +615,6 @@ export const AudioPlayerScreen = () => {
           </View>
         </View>
 
-        {/* Controls */}
         <View className="flex-row items-center justify-between my-4 px-1">
           <TouchableOpacity
             onPress={toggleAutoPlayNext}
@@ -601,7 +655,6 @@ export const AudioPlayerScreen = () => {
             </Text>
           </TouchableOpacity>
 
-          {/* Play / Pause / Loading Button */}
           <TouchableOpacity
             onPress={togglePlayPause}
             disabled={isBuffering}
@@ -668,7 +721,7 @@ export const AudioPlayerScreen = () => {
         </View>
       </View>
 
-      {/* Reciter Change Selector */}
+      {/* Reciter Selector */}
       <View className="flex-row items-center justify-center mx-6 py-4 border-t border-emerald-200/50">
         <TouchableOpacity
           onPress={() => setIsReciterModalVisible(true)}
@@ -683,7 +736,6 @@ export const AudioPlayerScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Reciter Selector Modal */}
       <Modal
         visible={isReciterModalVisible}
         animationType="slide"

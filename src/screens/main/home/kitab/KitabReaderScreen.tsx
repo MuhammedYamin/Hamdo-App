@@ -74,6 +74,11 @@ export const KitabReaderScreen = () => {
   const { title } = route.params;
 
   const fontScale = useMemo(() => (fontSize / 20).toFixed(2), [fontSize]);
+  const initialFontSize = useRef(fontSize).current;
+  const initialFontScale = useMemo(
+    () => (initialFontSize / 20).toFixed(2),
+    [initialFontSize],
+  );
   const [counterValue, setCounterValue] = useState<number>(0);
   const insets = useSafeAreaInsets();
   const { width, height } = useSafeAreaFrame();
@@ -406,7 +411,7 @@ export const KitabReaderScreen = () => {
 
         <style id="dynamic-styles">
           :root {
-            --font-scale: ${fontScale};
+            --font-scale: ${initialFontScale};
           }
         </style>
 
@@ -418,13 +423,16 @@ export const KitabReaderScreen = () => {
             -webkit-tap-highlight-color: transparent;
           }
           /* Disable OS-level text selection & callout so long-press reaches our JS */
-          body, .baith-card, .mala-card, .prose-block, .header-block {
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-            -webkit-touch-callout: none;
-            -webkit-tap-highlight-color: transparent;
+          html, body, * {
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+            user-select: none !important;
+            -webkit-touch-callout: none !important;
+          }
+          input, textarea {
+            -webkit-user-select: text !important;
+            user-select: text !important;
           }
 
           body, p, div, span {
@@ -445,7 +453,7 @@ export const KitabReaderScreen = () => {
             padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
             padding-left: 16px;
             padding-right: 16px;
-            font-size: ${fontSize}px;
+            font-size: ${initialFontSize}px;
             line-height: 1.8;
             text-align: right;
           }
@@ -482,13 +490,13 @@ export const KitabReaderScreen = () => {
             margin: 0;
           }
 
-          .header-h1 { font-size: ${fontSize + 6}px; }
-          .header-h2 { font-size: ${fontSize + 4}px; }
-          .header-h3 { font-size: ${fontSize}px; }
+          .header-h1 { font-size: ${initialFontSize + 6}px; }
+          .header-h2 { font-size: ${initialFontSize + 4}px; }
+          .header-h3 { font-size: ${initialFontSize}px; }
 
           .header-translation {
             color: #555555;
-            font-size: ${Math.max(12, fontSize - 2)}px;
+            font-size: ${Math.max(12, initialFontSize - 2)}px;
             margin-top: 4px;
             font-weight: normal;
             line-height: 1.4;
@@ -530,7 +538,7 @@ export const KitabReaderScreen = () => {
 
           .baith-line {
             color: #000000;
-            font-size: ${fontSize}px;
+            font-size: ${initialFontSize}px;
             line-height: 1.6;
             text-align: right;
             direction: rtl;
@@ -563,7 +571,7 @@ export const KitabReaderScreen = () => {
 
           .arabic-text {
             color: #1C2A1E;
-            font-size: ${fontSize}px;
+            font-size: ${initialFontSize}px;
             line-height: 1.8;
             direction: rtl;
             margin: 0;
@@ -621,7 +629,7 @@ export const KitabReaderScreen = () => {
           p.mala-text {
             font-family: 'MalaSpecificFont';
             color: #1C2A1E !important;
-            font-size: ${fontSize + 4}px;
+            font-size: ${initialFontSize + 4}px;
             line-height: 1.7 !important;
             text-align: right !important;
             direction: rtl !important;
@@ -796,11 +804,14 @@ export const KitabReaderScreen = () => {
             });
 
             /* ============================================================
-               LONG-PRESS BOOKMARK — with full diagnostics
+               LONG-PRESS BOOKMARK — with jitter tolerance for real devices
                ============================================================ */
             var _lpTimer = null;
             var _lpFired = false;
             var _lpEl = null;
+            var _lpStartX = 0;
+            var _lpStartY = 0;
+            var MOVE_THRESHOLD = 12; // px of finger drift allowed during hold
 
             function _anchorFrom(target) {
               return target && target.closest
@@ -809,13 +820,12 @@ export const KitabReaderScreen = () => {
             }
 
             function _fireBookmark(el, source) {
-            var itemId    = el.dataset.itemId;
+              var itemId    = el.dataset.itemId;
               var lineIndex = parseInt(el.dataset.lineIndex || '0', 10);
 
               // Grab only the FIRST inner line — not the whole couplet card
               var lineEl = el.querySelector('.baith-line, .mala-line, .arabic-text');
               var rawText = (lineEl ? lineEl.textContent : el.textContent) || '';
-
 
               var cleaned = rawText.trim().replace(/\s+/g, ' ');
 
@@ -827,6 +837,8 @@ export const KitabReaderScreen = () => {
               cleaned = cleaned.replace(/[،,.;]+$/, '').trim();
 
               var preview = cleaned.slice(0, 80);
+
+              console.log('[LP] FIRE src=' + source + ' itemId=' + itemId + ' line=' + lineIndex);
 
               el.classList.add('bk-flash');
               setTimeout(function() { el.classList.remove('bk-flash'); }, 900);
@@ -845,7 +857,7 @@ export const KitabReaderScreen = () => {
               }
             }
 
-            function _startPress(target, source) {
+            function _startPress(x, y, target, source) {
               var el = _anchorFrom(target);
               console.log('[LP] START src=' + source + ' anchor=' + !!el +
                           ' tag=' + (target && target.tagName));
@@ -855,6 +867,8 @@ export const KitabReaderScreen = () => {
               }
               _lpEl = el;
               _lpFired = false;
+              _lpStartX = x || 0;
+              _lpStartY = y || 0;
               if (_lpTimer) clearTimeout(_lpTimer);
               _lpTimer = setTimeout(function() {
                 console.log('[LP] TIMER 550ms fired');
@@ -875,24 +889,35 @@ export const KitabReaderScreen = () => {
             /* --- TOUCH path --- */
             document.addEventListener('touchstart', function(e) {
               console.log('[EVT] touchstart');
-              _startPress(e.target, 'touch');
+              var t = e.touches && e.touches[0];
+              _startPress(t ? t.clientX : 0, t ? t.clientY : 0, e.target, 'touch');
             }, { passive: true });
+
             document.addEventListener('touchend', function(e) {
               console.log('[EVT] touchend');
               _cancelPress('touchend');
             }, { passive: true });
+
             document.addEventListener('touchcancel', function(e) {
               console.log('[EVT] touchcancel');
               _cancelPress('touchcancel');
             }, { passive: true });
+
             document.addEventListener('touchmove', function(e) {
-              _cancelPress('touchmove');
+              if (!_lpTimer) return;
+              var t = e.touches && e.touches[0];
+              if (!t) return;
+              var dx = Math.abs(t.clientX - _lpStartX);
+              var dy = Math.abs(t.clientY - _lpStartY);
+              if (dx > MOVE_THRESHOLD || dy > MOVE_THRESHOLD) {
+                _cancelPress('touchmove:' + Math.round(dx) + ',' + Math.round(dy));
+              }
             }, { passive: true });
 
-            /* --- POINTER path (Waydroid mouse comes through here) --- */
+            /* --- POINTER path (emulators / mice) --- */
             document.addEventListener('pointerdown', function(e) {
               console.log('[EVT] pointerdown type=' + e.pointerType);
-              _startPress(e.target, 'pointer:' + e.pointerType);
+              _startPress(e.clientX, e.clientY, e.target, 'pointer:' + e.pointerType);
             });
             document.addEventListener('pointerup', function(e) {
               console.log('[EVT] pointerup');
@@ -903,13 +928,19 @@ export const KitabReaderScreen = () => {
               _cancelPress('pointercancel');
             });
             document.addEventListener('pointermove', function(e) {
-              _cancelPress('pointermove');
+              // also apply threshold to pointer to keep parity with touch
+              if (!_lpTimer) return;
+              var dx = Math.abs(e.clientX - _lpStartX);
+              var dy = Math.abs(e.clientY - _lpStartY);
+              if (dx > MOVE_THRESHOLD || dy > MOVE_THRESHOLD) {
+                _cancelPress('pointermove:' + Math.round(dx) + ',' + Math.round(dy));
+              }
             });
 
             /* --- MOUSE fallback --- */
             document.addEventListener('mousedown', function(e) {
               console.log('[EVT] mousedown');
-              _startPress(e.target, 'mouse');
+              _startPress(e.clientX, e.clientY, e.target, 'mouse');
             });
             document.addEventListener('mouseup', function(e) {
               console.log('[EVT] mouseup');
@@ -1005,7 +1036,7 @@ export const KitabReaderScreen = () => {
       </body>
       </html>
     `;
-  }, [htmlContent, fontScale, fontSize]);
+  }, [htmlContent, initialFontScale]);
 
   // ---------- RN → WebView: SET_BOOKMARKS on change ----------
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   getPrayerCoordinates,
   getPrayerMadhab,
@@ -38,11 +38,34 @@ export const usePrayerEngine = () => {
   const [method, setMethod] = useState<CalculationMethod>(() => getPrayerMethod());
   const [timezone, setTimezone] = useState<string>(() => getPrayerTimezone());
   const [offsets, setOffsets] = useState<ManualOffsets>(() => getPrayerOffsets());
-  const [prayers, setPrayers] = useState<CalculatedPrayer[]>([]);
   const [regionalLocation, setRegionalLocation] = useState<RegionalLocationState>(() => {
     const saved = getRegionalLocationSettings();
     return saved || { enabled: false, country: null, state: null, district: null };
   });
+
+  const [prayers, setPrayers] = useState<CalculatedPrayer[]>(() => {
+    // Compute synchronously on first render — no skeleton flash
+    try {
+      return calculatePrayerTimes(
+        locationInfo.latitude,
+        locationInfo.longitude,
+        madhab,
+        method,
+        offsets,
+        timezone,
+        {
+          enabled: regionalLocation.enabled,
+          country: regionalLocation.country ?? '',
+          state: regionalLocation.state ?? '',
+          district: regionalLocation.district ?? '',
+        },
+      );
+    } catch (e) {
+      console.error('[PrayerEngine] sync init failed:', e);
+      return [];
+    }
+  });
+
   const [notificationSettings, setNotificationSettingsState] =
     useState<PrayerNotificationSettings>(() => getNotificationSettings());
 
@@ -135,14 +158,30 @@ export const usePrayerEngine = () => {
   }, [locationInfo, madhab, method, timezone, offsets, regionalLocation, runEngineRecalculation, computeNextPrayerCountdown]);
 
 
-  // ── Reschedule notifications whenever prayers OR notification settings change
-  useEffect(() => {
-    if (prayers.length === 0) return;
-
-    scheduleAllPrayerNotifications(prayers, notificationSettings).catch((err) => {
-      console.error('[usePrayerEngine] Schedule notifications failed:', err);
+  // Stable content-based key so the effect only re-runs when values actually change
+  const scheduleKey = useMemo(() => {
+    if (!prayers.length || !notificationSettings) return '';
+    return JSON.stringify({
+      // Prayer timestamps — unique per prayer
+      p: prayers.map(p => `${p.name}:${p.timestamp}`).join('|'),
+      // Notification settings that affect scheduling
+      master: notificationSettings.masterEnabled,
+      preAzan: notificationSettings.preAzanReminder.enabled,
+      preAzanMin: notificationSettings.preAzanReminder.minutesBefore,
+      vib: notificationSettings.vibrationEnabled,
+      perPrayer: Object.entries(notificationSettings.perPrayer)
+        .map(([k, v]) => `${k}:${v.enabled}:${v.mode}:${v.sound}`)
+        .join('|'),
     });
   }, [prayers, notificationSettings]);
+
+  useEffect(() => {
+    if (!scheduleKey) return;   // don't run until both are ready
+    scheduleAllPrayerNotifications(prayers, notificationSettings).catch((err) => {
+      console.error('[Scheduler] failed:', err);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scheduleKey]);
 
   // ── Request OS permission once on first mount
   useEffect(() => {

@@ -10,8 +10,13 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { enableFreeze } from 'react-native-screens';
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import notifee, { EventType } from '@notifee/react-native';
-import { playAzan } from './src/services/azanPlayer';
-import TrackPlayer, { State } from 'react-native-track-player';
+import {
+  ACTION_STOP_AZAN,
+  ACTION_SNOOZE,
+  snoozePrayerFromNotification,
+} from './src/services/prayerNotificationService';
+import { playAzan, stopAzan } from './src/services/azanPlayer';
+  import TrackPlayer, { State } from 'react-native-track-player';
 import { LinearGradient } from 'react-native-linear-gradient';
 
 
@@ -24,7 +29,7 @@ import { AudioProvider } from "./src/context/AudioContext";
 import { navigateToAudioPlayer } from './src/utils/navigationService';
 import Text from './src/components/TextWrapper';
 import { SplashDots } from './src/components/SplashDots';
-
+import { PrayerProvider } from './src/context/PrayerContext';
 
 enableFreeze(false);
 
@@ -54,7 +59,13 @@ function useNotificationNavigation() {
             const activeIndex = await TrackPlayer.getActiveTrackIndex();
             if (activeIndex !== undefined && activeIndex !== null) {
               const track = await TrackPlayer.getTrack(activeIndex);
-              navigateToAudioPlayer(track?.surah, track?.reciter);
+              const surah = (track as any)?.surah;
+              // Only navigate when we have a REAL SurahPageInfo object
+              if (surah && typeof surah === 'object' && typeof surah.number === 'number') {
+                navigateToAudioPlayer(surah, (track as any)?.reciter);
+              } else {
+                console.log('[NotificationNav] Skipping nav — stale/empty track');
+              }
             }
           }
         } catch (error) {
@@ -69,17 +80,42 @@ function useNotificationNavigation() {
 
 function useForegroundPrayerNotifications() {
   useEffect(() => {
-    return notifee.onForegroundEvent(({ type, detail }) => {
-      const data = detail.notification?.data;
+    return notifee.onForegroundEvent(async ({ type, detail }) => {
+      const data = detail.notification?.data as Record<string, any> | undefined;
+      const actionId = detail.pressAction?.id;
 
       if (
         type === EventType.DELIVERED &&
         data?.playAzan === 'true' &&
         data?.sound
       ) {
-        playAzan(data.sound as 'makkah' | 'madinah').catch((err) =>
-          console.error('[Foreground] Azan play failed:', err),
-        );
+        try {
+          await playAzan(data.sound as 'makkah' | 'madinah');
+        } catch (err) {
+          console.error('[FG] Azan play failed:', err);
+        }
+        return;
+      }
+
+      if (type === EventType.ACTION_PRESS) {
+        if (actionId === ACTION_STOP_AZAN) {
+          await stopAzan().catch((e) =>
+            console.error('[FG] Stop azan failed:', e),
+          );
+          if (detail.notification?.id) {
+            await notifee.cancelNotification(detail.notification.id);
+          }
+          return;
+        }
+        if (actionId === ACTION_SNOOZE && data) {
+          await snoozePrayerFromNotification(data).catch((e) =>
+            console.error('[FG] Snooze failed:', e),
+          );
+          if (detail.notification?.id) {
+            await notifee.cancelNotification(detail.notification.id);
+          }
+          return;
+        }
       }
     });
   }, []);
@@ -182,6 +218,7 @@ export default function App() {
           persistOptions={{ persister: mmkvPersister }}
         >
           <AudioProvider>
+            <PrayerProvider>
             <View style={{ flex: 1 }}>
               <GlobalContainer>
                 <AppContent isAuthenticated={isAuthenticated} />
@@ -260,7 +297,8 @@ export default function App() {
                   </View>
                 </Animated.View>
               )}
-            </View>
+              </View>
+            </PrayerProvider>
           </AudioProvider>
 
         </PersistQueryClientProvider>
