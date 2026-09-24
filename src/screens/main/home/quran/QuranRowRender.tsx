@@ -1,6 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, TouchableOpacity, Platform, Modal, StyleSheet } from 'react-native';
-import WebView from 'react-native-webview';
+import { View, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import Text from '../../../../components/TextWrapper';
 import AyahFrame from '../../../../components/AyahFrame';
 import { BookmarkItem } from '../../../../utils/storage';
@@ -38,25 +37,7 @@ interface AudioRowProps {
   onPress: (item: AudioRowItem) => void;
 }
 
-const fontCss = Platform.select({
-    android: `
-        @font-face {
-            font-family: 'surah_names';
-            src: url('file:///android_asset/fonts/surah_names.ttf') format('truetype'),
-                 url('file:///android_asset/surah_names.ttf') format('truetype');
-        }
-    `,
-    ios: `
-        @font-face {
-            font-family: 'surah_names';
-            src: url('surah_names.ttf') format('truetype');
-        }
-    `,
-});
 
-const getBaseUrl = (): string => {
-    return Platform.OS === 'android' ? 'file:///android_asset/' : '';
-};
 
 // Helper function to convert Western Arabic numerals to Eastern Arabic numerals
 const toArabicDigits = (num: number): string => {

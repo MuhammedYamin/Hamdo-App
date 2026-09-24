@@ -152,10 +152,10 @@ export const usePrayerEngine = () => {
 
   // Recalculate prayer schedule when state properties change
   useEffect(() => {
-    const currentSetup = { locationInfo, madhab, method, offsets, timezone, regionalLocation };
+    const currentSetup = { locationInfo, madhab, method, offsets, timezone, regionalLocation, notificationSettings };
     const updatedPrayers = runEngineRecalculation(currentSetup);
     computeNextPrayerCountdown(updatedPrayers);
-  }, [locationInfo, madhab, method, timezone, offsets, regionalLocation, runEngineRecalculation, computeNextPrayerCountdown]);
+  }, [locationInfo, madhab, method, timezone, offsets, regionalLocation, runEngineRecalculation, computeNextPrayerCountdown, notificationSettings]);
 
 
   // Stable content-based key so the effect only re-runs when values actually change

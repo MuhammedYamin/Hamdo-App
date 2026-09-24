@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   FlatList,
   Image,
-  ScrollView,
   ActivityIndicator,
   RefreshControl,
   TextInput,
@@ -885,7 +884,7 @@ const IlmHomeScreen = () => {
   const [dropdownAnchor, setDropdownAnchor] = useState({ top: 0, right: 0 });
   const filterButtonRef = useRef<View>(null);
 
-  const { categories, isError: categoriesError } = useIlmCategories();
+  const { categories } = useIlmCategories();
 
   const {
     articles,

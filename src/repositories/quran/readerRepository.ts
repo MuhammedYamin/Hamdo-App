@@ -7,7 +7,7 @@ import { ReaderAyah } from '../../types/quranDb.types';
 export const fetchReaderVerses = async (
     mode: 'surah' | 'juz' | 'page',
     targetId: number,
-    editionIdentifier: string = 'en.sahih'
+    _editionIdentifier: string = 'en.sahih'
 ): Promise<ReaderAyah[]> => {
     try {
         const db = quranDbService.connectToDatabase();

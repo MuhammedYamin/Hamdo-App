@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getIlmArticles } from '../services/ilmApi';
+import { getIlmArticles } from '../api/ilmApi';
 import type { PaginatedArticles } from '../types/ilm.types';
 
 interface Options {

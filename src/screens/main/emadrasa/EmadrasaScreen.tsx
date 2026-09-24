@@ -2,9 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, TouchableOpacity, Image, ScrollView, Dimensions, Animated, ImageBackground, StatusBar } from 'react-native';
 import Text from '../../../components/TextWrapper';
 import LinearGradient from 'react-native-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const scale = (size: number): number => (SCREEN_WIDTH / 375) * size;
@@ -24,7 +22,6 @@ const ASSETS = {
 
 
 const EmadrasaContent = () => {
-  const navigation = useNavigation();
 
   // header text animation
  const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -65,6 +62,7 @@ const EmadrasaContent = () => {
       isMounted = false;
       fadeAnim.stopAnimation();
     };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 

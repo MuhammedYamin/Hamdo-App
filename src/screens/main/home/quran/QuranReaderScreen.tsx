@@ -6,7 +6,6 @@ import {
   Animated,
   Platform,
   Modal,
-  Dimensions,
   Pressable,
   StatusBar,
   useColorScheme,
@@ -28,8 +27,7 @@ import { AyahAudioPlayerModal } from '../../../../components/AyahAudioPlayerModa
 import { SystemBars } from 'react-native-edge-to-edge';
 
 // Constants and configuration
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const fontCss = Platform.select({
+  const fontCss = Platform.select({
   android: `
     @font-face {
       font-family: 'surah_names';
@@ -492,6 +490,7 @@ const MushafPage = React.memo(({
     </body>
     </html>
     `;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [surahGroups,
       verses,
       fontSize,
@@ -549,7 +548,7 @@ const MushafPage = React.memo(({
                 });
               }
             }
-          } catch (e) {
+          } catch {
             if (event.nativeEvent.data === 'toggle_ui') {
               onToggleUi();
             }

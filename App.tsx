@@ -1,6 +1,6 @@
 import "./global.css";
 import React, { useEffect, useState, useRef } from "react";
-import { View, StyleSheet,  Dimensions, AppState, useColorScheme, Animated, Image  } from "react-native";
+import { View, StyleSheet, AppState, useColorScheme, Animated, Image  } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { navigationRef } from './src/utils/navigationService';
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -19,9 +19,12 @@ import { playAzan, stopAzan } from './src/services/azanPlayer';
   import TrackPlayer, { State } from 'react-native-track-player';
 import { LinearGradient } from 'react-native-linear-gradient';
 
-
+import { env } from './src/config/env';
 import AuthNavigator from "./src/navigation/AuthStack";
 import TabNavigator from "./src/navigation/MainStack";
+import { AuthProvider } from "./src/context/AuthContext";
+import { useAuth } from "./src/hooks/useAuth";
+import { TurnstileProvider } from "./src/components/auth/TurnstileProvider";
 import { mmkvPersister } from './src/api/persister';
 import { quranDbService } from './src/services/quranDbService';
 import { setupTrackPlayer } from './src/services/audioService';
@@ -34,7 +37,6 @@ import { PrayerProvider } from './src/context/PrayerContext';
 enableFreeze(false);
 
 const Stack = createNativeStackNavigator();
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -137,9 +139,12 @@ function GlobalContainer({ children }: { children: React.ReactNode }) {
   );
 }
 
-function AppContent({ isAuthenticated }: { isAuthenticated: boolean }) {
+function AppContent() {
+  const { status } = useAuth();
   useNotificationNavigation();
   useForegroundPrayerNotifications();
+
+  const isAuthenticated = status === 'authenticated';
 
   return (
     <NavigationContainer ref={navigationRef}>
@@ -154,8 +159,8 @@ function AppContent({ isAuthenticated }: { isAuthenticated: boolean }) {
   );
 }
 
-export default function App() {
-  const isAuthenticated = true;
+function AppShell() {
+  const { status } = useAuth();
   const [isDbReady, setIsDbReady] = useState(false);
   const [splashMounted, setSplashMounted] = useState(true);
   const colorScheme = useColorScheme();
@@ -164,7 +169,7 @@ export default function App() {
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const splashFadeAnim = useRef(new Animated.Value(1)).current;
 
-
+  // Intro animations — unchanged
   useEffect(() => {
     Animated.parallel([
       Animated.spring(scaleAnim, {
@@ -179,13 +184,16 @@ export default function App() {
         useNativeDriver: true,
       }),
     ]).start();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  // Data engine bootstrap — fade has been REMOVED from here.
+  useEffect(() => {
     const bootstrapDataEngine = async () => {
       try {
         const minDelayPromise = new Promise<void>((resolve) => {
           setTimeout(resolve, 1300);
         });
-
         await Promise.all([
           quranDbService.initializeDatabase(),
           setupTrackPlayer(),
@@ -195,21 +203,116 @@ export default function App() {
         console.error('[Root App] Boot error:', error);
       } finally {
         setIsDbReady(true);
-        Animated.timing(splashFadeAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }).start(() => {
-          setSplashMounted(false);
-        });
       }
     };
-
     bootstrapDataEngine();
   }, []);
 
+  // Splash fade — gates on BOTH db ready AND auth bootstrap settled.
+  // Prevents the "flash of login screen" when a valid session is being
+  // restored from Keychain.
+  useEffect(() => {
+    if (!isDbReady) return;
+    if (status === 'booting') return;
 
+    Animated.timing(splashFadeAnim, {
+      toValue: 0,
+      duration: 300,
+      useNativeDriver: true,
+    }).start(() => setSplashMounted(false));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDbReady, status]);
 
+  const bootComplete = isDbReady && status !== 'booting';
+console.log('[ENV] SITE_KEY =', env.turnstileSiteKey);
+  return (
+    <View style={{ flex: 1 }}>
+      <GlobalContainer>
+        <AppContent />
+      </GlobalContainer>
+      {splashMounted && (
+        <Animated.View
+          pointerEvents={bootComplete ? 'none' : 'auto'}
+          style={[
+            StyleSheet.absoluteFillObject,
+            { opacity: splashFadeAnim, zIndex: 999 },
+          ]}
+        >
+          <View
+            style={[
+              styles.gateContainer,
+              { backgroundColor: isDark ? '#121212' : '#FFFFFF' },
+            ]}
+          >
+            <LinearGradient
+              colors={
+                isDark
+                  ? ['#90c292', '#1B5E20', '#132C1D', '#121212']
+                  : ['#DCFCE7', '#BBF7D0', '#E2E8F0', '#FFFFFF']
+              }
+              locations={[0, 0.25, 0.55, 0.8]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1.2, y: 0.6 }}
+              style={StyleSheet.absoluteFillObject}
+            />
+
+            <Animated.View
+              style={[
+                styles.centerBlock,
+                {
+                  opacity: opacityAnim,
+                  transform: [{ scale: scaleAnim }],
+                },
+              ]}
+            >
+              <View style={styles.iconShadow}>
+                <View style={styles.iconCircle}>
+                  <Image
+                    source={require('./assets/images/icons/app_icon.png')}
+                    style={styles.splashIcon}
+                    resizeMode="cover"
+                  />
+                </View>
+              </View>
+
+              <Text
+                style={[
+                  styles.titleText,
+                  { color: isDark ? '#FFFFFF' : '#065F46' },
+                ]}
+              >
+                Hamdoo
+              </Text>
+
+              <Text
+                style={[
+                  styles.subtitleText,
+                  {
+                    color: isDark
+                      ? 'rgba(167, 243, 208, 0.85)'
+                      : '#047857',
+                  },
+                ]}
+              >
+                Faith. Guidance. Peace.
+              </Text>
+
+              <View style={{ marginTop: 40 }}>
+                <SplashDots
+                  color={isDark ? '#A7F3D0' : '#059669'}
+                  dotSize={9}
+                  gap={10}
+                />
+              </View>
+            </Animated.View>
+          </View>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+export default function App() {
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -217,95 +320,21 @@ export default function App() {
           client={queryClient}
           persistOptions={{ persister: mmkvPersister }}
         >
-          <AudioProvider>
-            <PrayerProvider>
-            <View style={{ flex: 1 }}>
-              <GlobalContainer>
-                <AppContent isAuthenticated={isAuthenticated} />
-              </GlobalContainer>
-              {splashMounted && (
-                <Animated.View
-                  pointerEvents={isDbReady ? 'none' : 'auto'}
-                  style={[
-                    StyleSheet.absoluteFillObject,
-                    { opacity: splashFadeAnim, zIndex: 999 },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.gateContainer,
-                      { backgroundColor: isDark ? '#121212' : '#FFFFFF' },
-                    ]}
-                  >
-                    <LinearGradient
-                      colors={
-                        isDark
-                          ? ['#90c292', '#1B5E20', '#132C1D', '#121212']
-                          : ['#DCFCE7', '#BBF7D0', '#E2E8F0', '#FFFFFF']
-                      }
-                      locations={[0, 0.25, 0.55, 0.8]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1.2, y: 0.6 }}
-                      style={StyleSheet.absoluteFillObject}
-                    />
-
-                    <Animated.View
-                      style={[
-                        styles.centerBlock,
-                        {
-                          opacity: opacityAnim,
-                          transform: [{ scale: scaleAnim }],
-                        },
-                      ]}
-                    >
-                      <View style={styles.iconShadow}>
-                        <View style={styles.iconCircle}>
-                          <Image
-                            source={require('./assets/images/icons/app_icon.png')}
-                            style={styles.splashIcon}
-                            resizeMode="cover"
-                          />
-                        </View>
-                      </View>
-
-                      <Text
-                        style={[
-                          styles.titleText,
-                          { color: isDark ? '#FFFFFF' : '#065F46' },
-                        ]}
-                      >
-                        Hamdoo
-                      </Text>
-
-                      <Text
-                        style={[
-                          styles.subtitleText,
-                          { color: isDark ? 'rgba(167, 243, 208, 0.85)' : '#047857' },
-                        ]}
-                      >
-                        Faith. Guidance. Peace.
-                      </Text>
-
-                      <View style={{ marginTop: 40 }}>
-                        <SplashDots
-                          color={isDark ? '#A7F3D0' : '#059669'}
-                          dotSize={9}
-                          gap={10}
-                        />
-                      </View>
-                    </Animated.View>
-                  </View>
-                </Animated.View>
-              )}
-              </View>
-            </PrayerProvider>
-          </AudioProvider>
-
+          <AuthProvider>
+            <TurnstileProvider>
+              <AudioProvider>
+                <PrayerProvider>
+                  <AppShell />
+                </PrayerProvider>
+              </AudioProvider>
+            </TurnstileProvider>
+          </AuthProvider>
         </PersistQueryClientProvider>
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
 }
+
 
 const styles = StyleSheet.create({
   rootContainer: {

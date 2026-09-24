@@ -31,8 +31,8 @@ axiosRetry(api, {
   retryDelay: axiosRetry.exponentialDelay,
   retryCondition: (error) =>
     axiosRetry.isNetworkError(error) ||
-    axiosRetry.isRetryableError(error) ||
-    error.response?.status === 429, // retry on rate limit
+    (axiosRetry.isRetryableError(error) &&
+      error.response?.status !== 429),
 });
 
 // ─── Request interceptor (future: auth token) ───

@@ -9,7 +9,7 @@ import Text from '../../../components/TextWrapper';
 import { getHijriCalendar } from '../../../services/calenderApi';
 import { getHijriOffset, saveHijriOffset } from '../../../utils/storage';
 import CalendarSkeleton from './CalenderSkeleton';
-import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 
 
@@ -22,14 +22,15 @@ interface HijriEvent {
     monthName?: string;
 }
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_HEIGHT < 720;
+const WEEK_DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
 
 const CalenderScreen = () => {
     const navigation = useNavigation();
     const isFocused = useIsFocused();
     const queryClient = useQueryClient();
-    const { top } = useSafeAreaInsets();
     const [viewDate, setViewDate] = useState(new Date());
 
     const [currentOffset, setCurrentOffset] = useState(() => {
@@ -50,7 +51,7 @@ const CalenderScreen = () => {
     }, [isFocused]);
 
 
-    const { data, isLoading, isError, isFetching, refetch } = useQuery({
+    const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ['hijri-calendar', viewDate.getMonth() + 1, viewDate.getFullYear(), currentOffset],
         queryFn: () => getHijriCalendar(viewDate.getMonth() + 1, viewDate.getFullYear(), 12.97, 77.59),
     });
@@ -145,7 +146,6 @@ const CalenderScreen = () => {
 
     // CALENDAR GRID HELPERS
 
-    const weekDays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
     // Calculate empty slots before first day of month
     const paddingSlots = useMemo(() => {
@@ -154,7 +154,7 @@ const CalenderScreen = () => {
         // Normalize incoming string to uppercase to avoid case mismatches
         const firstDayWeekday = data[0].weekday.toUpperCase();
 
-        const index = weekDays.findIndex((d) =>
+        const index = WEEK_DAYS.findIndex((d) =>
             firstDayWeekday.startsWith(d)
         );
 
@@ -341,7 +341,7 @@ const CalenderScreen = () => {
 
                     {/* Weekday Labels Header */}
                     <View className="flex-row justify-center mb-2">
-                        {weekDays.map(day => (
+                        {WEEK_DAYS.map(day => (
                             <Text variant='regular' key={day} className="text-gray-400 text-[9px] font-black tracking-widest w-[14.28%] text-center uppercase">{day}</Text>
                         ))}
                     </View>

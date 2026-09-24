@@ -24,6 +24,7 @@ const CalendarSkeleton = () => {
                 useNativeDriver: true,
             })
         ).start();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const skeletonItems = Array.from({ length: 35 }, (_, i) => i);

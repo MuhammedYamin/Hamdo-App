@@ -277,7 +277,7 @@ const AudioPlayerScreenInner = ({
           showOfflineToast('No internet connection.');
           try {
             await TrackPlayer.pause();
-          } catch (e) {}
+          } catch {}
         } else {
           await fallbackToDefaultReciter();
         }

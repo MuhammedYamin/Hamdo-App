@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getIlmArticleBySlug } from '../services/ilmApi';
+import { getIlmArticleBySlug } from '../api/ilmApi';
 import type { IlmArticleDetail } from '../types/ilm.types';
 
 export const useIlmArticle = (slug: string | null) => {

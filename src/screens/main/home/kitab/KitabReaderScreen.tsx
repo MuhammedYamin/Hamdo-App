@@ -62,6 +62,12 @@ const fontCss = Platform.select({
   `,
 });
 
+const THEME_OPTIONS = [
+  { label: 'Light', value: 'light' },
+  { label: 'Dark', value: 'dark' },
+  { label: 'System Default', value: 'system' },
+] as const;
+
 export const KitabReaderScreen = () => {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
@@ -104,11 +110,7 @@ export const KitabReaderScreen = () => {
   const resumeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const HEADER_HEIGHT = 55;
   const [theme, setTheme] = useState('system');
-  const THEME_OPTIONS = [
-    { label: 'Light', value: 'light' },
-    { label: 'Dark', value: 'dark' },
-    { label: 'System Default', value: 'system' },
-  ];
+
   const activeTheme = theme === 'system' ? systemColorScheme || 'light' : theme;
   const isDark = activeTheme === 'dark';
 
@@ -184,7 +186,7 @@ export const KitabReaderScreen = () => {
       (dataset as any)?.items ||
       (typeof dataset === 'object' ? Object.values(dataset).flat() : [])
     );
-  }, [dataset]);
+  }, []);
 
   const selectedKitab = useMemo(() => {
     if (!kitabId || !Array.isArray(rawList)) return null;
@@ -326,7 +328,7 @@ export const KitabReaderScreen = () => {
             try {
               const parsed = JSON.parse(item.data.ar);
               if (Array.isArray(parsed)) lines = parsed;
-            } catch (e) {
+            } catch{
               lines = [item.data.ar];
             }
           } else if (Array.isArray(item.data?.ar)) {
@@ -1036,6 +1038,7 @@ export const KitabReaderScreen = () => {
       </body>
       </html>
     `;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [htmlContent, initialFontScale]);
 
   // ---------- RN → WebView: SET_BOOKMARKS on change ----------
@@ -1052,12 +1055,12 @@ export const KitabReaderScreen = () => {
   }, [bookmarks]);
 
   // ---------- Route params → pending scroll ----------
+  const { bookmarkItemId, bookmarkLineIndex, _bookmarkTs } = route.params || {};
   useEffect(() => {
-    const { bookmarkItemId, bookmarkLineIndex } = route.params || {};
     if (bookmarkItemId && typeof bookmarkLineIndex === 'number' && bookmarkLineIndex >= 0) {
       pendingScrollRef.current = { itemId: bookmarkItemId, lineIndex: bookmarkLineIndex };
     }
-  }, [route.params?.bookmarkItemId, route.params?.bookmarkLineIndex, route.params?._bookmarkTs]);
+  }, [bookmarkItemId, bookmarkLineIndex, _bookmarkTs]);
 
   // ---------- WebView load end ----------
   const handleWebViewLoadEnd = useCallback(() => {
@@ -1151,7 +1154,7 @@ export const KitabReaderScreen = () => {
         console.log('🔖 RN got bookmark toggle:', data.itemId, data.lineIndex);
         handleToggleBookmark(data.itemId, data.lineIndex, data.preview);
       }
-    } catch (e) {
+    } catch  {
       toggleUiVisibility();
     }
   };
@@ -1508,9 +1511,6 @@ export const KitabReaderScreen = () => {
           allowingReadAccessToURL={Platform.OS === 'ios' ? 'file://' : undefined}
           onMessage={onWebViewMessage}
             onLoadEnd={handleWebViewLoadEnd}
-            onConsoleMessage={(e) => {
-               console.log('🌐 WEBVIEW-CONSOLE:', e.nativeEvent.message);
-             }}
           source={{
             html: injectedHtml,
             baseUrl: Platform.OS === 'android' ? 'file:///android_asset/' : 'file://',

@@ -5,8 +5,7 @@ import { ProfileStackParamList } from './types';
 
 import ProfileScreen from '../screens/main/profile/ProfileScreen';
 import SettingsScreen from '../screens/main/profile/SettingsScreen';
-import { useTheme } from 'styled-components';
-
+import OtpScreen from '../screens/auth/OtpScreen';
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
 
@@ -14,8 +13,8 @@ export default function ProfileStack() {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerShown: false, 
-        headerShadowVisible: false, 
+        headerShown: false,
+        headerShadowVisible: false,
         animation: 'slide_from_right',
       }}
     >
@@ -27,6 +26,10 @@ export default function ProfileStack() {
       <Stack.Screen
         name="Settings"
         component={SettingsScreen}
+      />
+      <Stack.Screen
+        name="OtpVerification"
+        component={OtpScreen}
       />
     </Stack.Navigator>
   );

@@ -205,6 +205,7 @@ export default function CounterScreen() {
         }),
       ]).start();
     }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalVisible]);
 
   const panResponder = useRef(
@@ -229,15 +230,6 @@ export default function CounterScreen() {
     })
   ).current;
 
-  // Goal Reached
-  const topNotifyY = useRef(new Animated.Value(-100)).current;
-  useEffect(() => {
-    const goal = parseInt(maxCount);
-    if (count > 0 && count === goal) {
-      triggerGoalReached();
-    }
-  }, [count, maxCount]);
-
   const triggerGoalReached = () => {
     const hapticOptions = { enableVibrateFallback: true, ignoreAndroidSystemSettings: false };
 
@@ -260,6 +252,17 @@ export default function CounterScreen() {
       }),
     ]).start();
   };
+
+  // Goal Reached
+  const topNotifyY = useRef(new Animated.Value(-100)).current;
+  useEffect(() => {
+    const goal = parseInt(maxCount);
+    if (count > 0 && count === goal) {
+      triggerGoalReached();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count, maxCount]);
+
 
   const bounceBall = () => {
     scaleAnim.stopAnimation();

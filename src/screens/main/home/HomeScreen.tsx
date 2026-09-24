@@ -11,7 +11,6 @@ import {
   StatusBar,
   Pressable
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "react-native-linear-gradient";
 import { useNavigation } from '@react-navigation/native';
 import { HomeStackParamList } from "../../../navigation/types";
@@ -70,7 +69,6 @@ const HomeScreen: React.FC = () => {
   const scrollY = useRef(new Animated.Value(0)).current;
   const bannerScrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState<number>(0);
-  const [topOffersIndex, setTopOffersIndex] = useState<number>(0);
   const navigation = useNavigation<HomeScreenNavigationProp>();
 
   // 1. Destructure the top inset for accurate status bar spacing

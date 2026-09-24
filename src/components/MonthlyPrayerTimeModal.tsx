@@ -5,7 +5,6 @@ import {
     TouchableOpacity,
     FlatList,
     StatusBar,
-    Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';

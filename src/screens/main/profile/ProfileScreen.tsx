@@ -1,30 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  Image,
-  TouchableOpacity,
-  ViewStyle,
-  StatusBar,
-  Modal,
-  Pressable,
-  ImageBackground,
+  View,ScrollView,Image,TouchableOpacity,Modal,Pressable,ImageBackground,
 } from 'react-native';
 import {
-  Settings,
-  Heart,
-  BookOpen,
-  MapPin,
-  ShoppingBag,
-  CreditCard,
-  LogOut,
-  ChevronRight,
-  Star,
-  LucideIcon,
-  AlertCircle,
-  X,
-  UserPlus
+  Settings,Heart,BookOpen, MapPin,LogOut,ChevronRight,Star,LucideIcon,AlertCircle,X,UserPlus
 } from 'lucide-react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,17 +14,18 @@ import Animated, {
   useAnimatedStyle,
   withRepeat,
   withTiming,
-  withDelay,
   useSharedValue,
   withSequence
 } from 'react-native-reanimated';
-import { opacity } from 'react-native-reanimated/lib/typescript/Colors';
+import { Alert } from 'react-native';
+import { useAuth } from '../../../hooks/useAuth';
+import { VerifyEmailBanner } from '../../../components/auth/VerifyEmailBanner';
+import { ApiError } from '../../../types/api.types';
+import { authErrorMessage } from '../../../utils/authErrors';
+import Text from '../../../components/TextWrapper';
+
 // --- Interfaces ---
 
-interface StatItemProps {
-  label: string;
-  value: string | number;
-}
 
 interface MenuTileProps {
   icon: LucideIcon;
@@ -74,12 +54,12 @@ const ProfileScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const [isLogoutVisible, setIsLogoutVisible] = useState(false);
   const navigation = useNavigation<HomeScreenNavigationProp>();
-
+  const { user, signOut, resendVerificationOtp, refreshUser } = useAuth();
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
 
   // 1. SET UP SHARED VALUES
   const glowOpacity = useSharedValue(0.2);
   const textScale = useSharedValue(1);
-  const shimmerPosition = useSharedValue(0);
 
   // 2. DEFINE ANIMATIONS ON MOUNT
   useEffect(() => {
@@ -100,6 +80,7 @@ const ProfileScreen: React.FC = () => {
       -1,
       true
     );
+      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const animatedGlowStyle = useAnimatedStyle(() => ({
@@ -107,19 +88,34 @@ const ProfileScreen: React.FC = () => {
     filter: `blur(25px)`,
   }));
 
-  const animatedTextStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: textScale.value }],
-    textShadowColor: 'rgba(255, 215, 0, 0.4)',
-    textShadowRadius: 8,
-  }));
-
-  const handleLogout = () => {
-    console.log("User logged out");
+  const handleLogout = async () => {
     setIsLogoutVisible(false);
+    await signOut();
   };
 
   const BannerImage = require('../../../../assets/images/banner.jpeg')
 
+  const handleVerifyEmailPress = async () => {
+    if (isSendingOtp) return;
+    setIsSendingOtp(true);
+    try {
+      await resendVerificationOtp();
+      navigation.navigate('OtpVerification');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'ALREADY_VERIFIED') {
+        // Race: user verified elsewhere. Just refresh the user object.
+        await refreshUser();
+        return;
+      }
+      // RATE_LIMITED or other: show inline feedback, don't navigate
+      Alert.alert(
+        'Could not send code',
+        authErrorMessage(err),
+      );
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
 
 
 
@@ -163,15 +159,19 @@ const ProfileScreen: React.FC = () => {
             <View className="items-center">
               <View className="relative">
                 <Image
-                  source={{ uri: 'https://i.pravatar.cc/150?u=muslim_app' }}
+                  source={{ uri: user?.avatarUrl ?? 'https://i.pravatar.cc/150?img=12' }}
                   className="w-24 h-24 rounded-full border-4 border-emerald-700/50"
                 />
                 <View className="absolute bottom-0 right-0 bg-amber-500 p-1.5 rounded-full border-2 border-emerald-900">
                   <Star size={12} color="white" fill="white" />
                 </View>
               </View>
-              <Text className="text-white text-xl font-bold mt-4">Zaid Al-Mansour</Text>
-              <Text className="text-emerald-200/70 text-sm">premium_member_#2941</Text>
+              <Text className="text-white text-xl font-bold mt-4">
+                {user?.name ?? 'Guest'}
+              </Text>
+              <Text className="text-emerald-200/70 text-sm">
+                {user?.email ?? ''}
+              </Text>
             </View>
           </View>
 
@@ -225,6 +225,10 @@ const ProfileScreen: React.FC = () => {
               </LinearGradient>
             </TouchableOpacity>
 
+            <VerifyEmailBanner
+              onPressVerify={handleVerifyEmailPress}
+              isLoading={isSendingOtp}
+            />
 
             <SectionTitle title="Spiritual Journey" />
             <View className="bg-white rounded-3xl p-2 shadow-sm mb-6 border border-slate-100">
@@ -332,16 +336,6 @@ const ProfileScreen: React.FC = () => {
     </View>
   );
 };
-
-
-const StatItem: React.FC<StatItemProps> = ({ label, value }) => (
-  <View className="flex-1 items-center">
-    <Text className="text-white text-lg font-bold">{value}</Text>
-    <Text className="text-emerald-200/50 text-[10px] uppercase tracking-widest font-medium">
-      {label}
-    </Text>
-  </View>
-);
 
 const SectionTitle: React.FC<SectionTitleProps> = ({ title }) => (
   <Text className="text-slate-400 text-[11px] font-bold uppercase tracking-[2px] ml-4 mb-3">

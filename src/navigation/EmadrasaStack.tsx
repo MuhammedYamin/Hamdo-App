@@ -4,7 +4,6 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { EmadrasaStackParamList } from './types';
 
 import EmadrasaScreen from '../screens/main/emadrasa/EmadrasaScreen';
-import { useTheme } from 'styled-components';
 
 
 const Stack = createNativeStackNavigator<EmadrasaStackParamList>();
@@ -13,8 +12,8 @@ export default function EmadrasaStack() {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerShown: false, 
-        headerShadowVisible: false, 
+        headerShown: false,
+        headerShadowVisible: false,
         animation: 'slide_from_right',
       }}
     >

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, ReactNode } from "react";
-import { Reciter, DEFAULT_RECITER } from "../utils/quranAudio";
+import { Reciter, RECITERS } from "../utils/quranAudio";
 
 interface AudioContextType {
   currentlyPlayingSurah: any | null;
@@ -12,7 +12,7 @@ const AudioContext = createContext<AudioContextType | undefined>(undefined);
 
 export const AudioProvider = ({ children }: { children: ReactNode }) => {
   const [currentlyPlayingSurah, setCurrentlyPlayingSurah] = useState<any | null>(null);
-  const [selectedReciter, setSelectedReciter] = useState<Reciter>(DEFAULT_RECITER);
+  const [selectedReciter, setSelectedReciter] = useState<Reciter>(RECITERS[0]);
 
   return (
     <AudioContext.Provider

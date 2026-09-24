@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getIlmCategories } from '../services/ilmApi';
+import { getIlmCategories } from '../api/ilmApi';
 import type { CategoriesResponse } from '../types/ilm.types';
 
 export const useIlmCategories = () => {

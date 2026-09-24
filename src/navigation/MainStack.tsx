@@ -34,6 +34,7 @@ function TabButton({ route, focused, navigation }: any) {
 
   useEffect(() => {
     progress.value = withTiming(focused ? 1 : 0, { duration: 260 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused]);
 
   const pillStyle = useAnimatedStyle(() => ({

@@ -1,29 +1,11 @@
 import React from 'react';
 import {
-    View,
-    Text,
-    ScrollView,
-    TouchableOpacity,
-    SafeAreaView,
-    Switch,
+    View,Text,ScrollView,TouchableOpacity,Switch,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-    ChevronLeft,
-    User,
-    Moon,
-    Bell,
-    BookOpen,
-    Globe,
-    Sliders,
-    Info,
-    FileText,
-    ShieldCheck,
-    Database,
-    ChevronRight,
-    LucideIcon,
-    Navigation,
+    ChevronLeft,User,Moon,Bell,BookOpen,Globe,Sliders,Info,FileText,ShieldCheck,Database,ChevronRight,LucideIcon,
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 

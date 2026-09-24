@@ -35,6 +35,7 @@ export type ProfileStackParamList = {
   About: undefined;
   Terms: undefined;
   Privacy: undefined;
+  OtpVerification: undefined
 };
 
 export type EmadrasaStackParamList = {

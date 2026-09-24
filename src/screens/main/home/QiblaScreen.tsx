@@ -55,8 +55,6 @@ export default function QiblaScreen() {
 
   // ── Lifecycle guards ────────────────────────────────────────
   const isMountedRef = useRef(true);
-  const enablerInFlightRef = useRef(false);
-  const enablerAttemptedRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -290,6 +288,7 @@ export default function QiblaScreen() {
         } catch {}
       }
     };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const rotateDial = rotateAnim.interpolate({
@@ -309,6 +308,7 @@ export default function QiblaScreen() {
     } else {
       calibrationAnim.setValue(0);
     }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showCalibration]);
 
   useEffect(() => {
@@ -318,6 +318,7 @@ export default function QiblaScreen() {
       duration: 300,
       useNativeDriver: true,
     }).start();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLowAccuracy, showCalibration]);
 
   const handleDoneCalibration = async () => {

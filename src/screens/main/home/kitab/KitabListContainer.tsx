@@ -4,7 +4,6 @@ import {
   FlatList,
   TouchableOpacity,
   Modal,
-  StatusBar,
 } from "react-native";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import Text from "../../../../components/TextWrapper";

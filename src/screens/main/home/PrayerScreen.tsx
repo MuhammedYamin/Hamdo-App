@@ -10,7 +10,8 @@ import {
   Modal,
   ScrollView,
   ActivityIndicator,
-  TouchableWithoutFeedback
+  TouchableWithoutFeedback,
+  Platform
 } from 'react-native';
 import { LinearGradient } from 'react-native-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -20,6 +21,7 @@ import ViewShot from "react-native-view-shot";
 import Share from 'react-native-share';
 import Text from '../../../components/TextWrapper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import notifee, { AndroidNotificationSetting } from '@notifee/react-native';
 
 
 import { usePrayer } from '../../../context/PrayerContext';
@@ -28,7 +30,6 @@ import { WORLD_TIMEZONES } from '../../../utils/timezones';
 import { REGIONAL_LOCATION_DATA } from '../../../utils/regionalData';
 import { MonthlyTimetableModal } from '../../../components/MonthlyPrayerTimeModal';
 import { getPrayerCoordinates } from '../../../utils/storage';
-import { playAzan } from '../../../services/azanPlayer'; // adjust path
 import { PrayerNotificationSettingsPanel } from '../../../components/PrayerNotificationSettings';
 
 const CustomDropdown = ({
@@ -139,7 +140,6 @@ const CustomDropdown = ({
   );
 };
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 
 
@@ -153,7 +153,7 @@ const PrayerScreen = () => {
   const locationInfo = getPrayerCoordinates();
   const [isPreparingShare, setIsPreparingShare] = useState(false);
   const [alarmPermissionGranted, setAlarmPermissionGranted] = useState<boolean | null>(null);
-  const [showTester, setShowTester] = useState(false);
+  const [_showTester, setShowTester] = useState(false);
   const { prayers, secondsRemaining, totalIntervalSeconds, currentDateString, cityName, settings, actions } = usePrayer();
 
 const tapCountRef = useRef(0);
@@ -190,7 +190,6 @@ const tapCountRef = useRef(0);
   const BUFFER = 50;
   const SVG_W = SIZE + (BUFFER * 2);
   const SVG_H = (SIZE / 2) + BUFFER;
-  const FAST_MODE = true;
   const progressAnim = useRef(new Animated.Value(0)).current;
 
 
@@ -210,6 +209,7 @@ const tapCountRef = useRef(0);
         easing: Easing.linear,
         useNativeDriver: false,
       }).start();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [secondsRemaining, totalIntervalSeconds]);
 
   useEffect(() => {
@@ -240,10 +240,6 @@ const tapCountRef = useRef(0);
   const h = Math.floor(safeSeconds / 3600);
   const m = Math.floor((safeSeconds % 3600) / 60);
   const s = Math.floor(safeSeconds % 60);
-  const startX = STROKE / 2;
-  const endX = SIZE - STROKE / 2;
-  const centerY = SIZE / 2;
-  const arcPath = `M ${startX} ${centerY} A ${RADIUS} ${RADIUS} 0 0 1 ${endX} ${centerY}`;
   const animatedDash = progressAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [Math.PI * RADIUS, 0],
