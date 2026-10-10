@@ -1,62 +1,96 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Animated, Easing, StyleSheet, Dimensions } from 'react-native';
+import { View, Animated, Easing, StyleSheet } from 'react-native';
 import { LinearGradient } from 'react-native-linear-gradient';
 
-const { width } = Dimensions.get('window');
-const CONTAINER_WIDTH = width - 32;
+type Props = { gridWidth: number };
 
-const SkeletonItem = () => (
-    <View className="w-[14.2%] aspect-square items-center justify-center mb-2">
-        <View className="w-10 h-10 bg-gray-200 rounded-2xl" />
-        <View className="w-6 h-2 bg-gray-100 rounded-full mt-1" />
-    </View>
-);
+const ROWS = 6;
+const COLS = 7;
 
-const CalendarSkeleton = () => {
-    const translateX = useRef(new Animated.Value(-CONTAINER_WIDTH)).current;
+export default function CalendarSkeleton({ gridWidth }: Props) {
+  const shimmer = useRef(new Animated.Value(-1)).current;
 
-    useEffect(() => {
-        Animated.loop(
-            Animated.timing(translateX, {
-                toValue: CONTAINER_WIDTH,
-                duration: 1500,
-                easing: Easing.bezier(0.4, 0, 0.2, 1),
-                useNativeDriver: true,
-            })
-        ).start();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+  useEffect(() => {
+    Animated.loop(
+      Animated.timing(shimmer, {
+        toValue: 1,
+        duration: 1400,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    ).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    const skeletonItems = Array.from({ length: 35 }, (_, i) => i);
+  const cellSize = gridWidth / COLS;
 
-    return (
-        <View className="relative overflow-hidden bg-white rounded-3xl p-2 border border-gray-100">
-            {/* The Grid of Items */}
-            <View className="flex-row flex-wrap">
-                {skeletonItems.map((i) => (
-                    <SkeletonItem key={i} />
-                ))}
-            </View>
-
-            {/* The Animated Glow Overlay */}
-            <Animated.View
-                style={[
-                    StyleSheet.absoluteFill,
-                    {
-                        transform: [{ translateX }],
-                        width: CONTAINER_WIDTH,
-                    },
-                ]}
+  return (
+    <View
+      style={{
+        width: gridWidth,
+        height: cellSize * ROWS,
+        overflow: 'hidden',
+        backgroundColor: '#F1F5F9', // slate-100
+        borderRadius: 20,
+      }}
+    >
+      {Array.from({ length: ROWS }).map((_, r) => (
+        <View key={`r-${r}`} style={{ flexDirection: 'row' }}>
+          {Array.from({ length: COLS }).map((__, c) => (
+            <View
+              key={`c-${r}-${c}`}
+              style={{
+                width: cellSize,
+                height: cellSize,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
-                <LinearGradient
-                    colors={['transparent', 'rgba(255, 255, 255, 0.5)', 'transparent']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ flex: 1 }}
-                />
-            </Animated.View>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  backgroundColor: '#E2E8F0', // slate-200 — clearly visible
+                }}
+              />
+              <View
+                style={{
+                  width: 20,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: '#E2E8F0',
+                  marginTop: 4,
+                }}
+              />
+            </View>
+          ))}
         </View>
-    );
-};
+      ))}
 
-export default CalendarSkeleton;
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            transform: [
+              {
+                translateX: shimmer.interpolate({
+                  inputRange: [-1, 1],
+                  outputRange: [-gridWidth, gridWidth],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <LinearGradient
+          colors={['transparent', 'rgba(255,255,255,0.75)', 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ width: gridWidth, flex: 1 }}
+        />
+      </Animated.View>
+    </View>
+  );
+}

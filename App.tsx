@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { enableFreeze } from 'react-native-screens';
-import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, useSafeAreaInsets, initialWindowMetrics } from "react-native-safe-area-context";
 import notifee, { EventType } from '@notifee/react-native';
 import {
   ACTION_STOP_AZAN,
@@ -19,7 +19,6 @@ import { playAzan, stopAzan } from './src/services/azanPlayer';
   import TrackPlayer, { State } from 'react-native-track-player';
 import { LinearGradient } from 'react-native-linear-gradient';
 
-import { env } from './src/config/env';
 import AuthNavigator from "./src/navigation/AuthStack";
 import TabNavigator from "./src/navigation/MainStack";
 import { AuthProvider } from "./src/context/AuthContext";
@@ -33,8 +32,9 @@ import { navigateToAudioPlayer } from './src/utils/navigationService';
 import Text from './src/components/TextWrapper';
 import { SplashDots } from './src/components/SplashDots';
 import { PrayerProvider } from './src/context/PrayerContext';
+import { recordActivity } from './src/services/profile/streak';
 
-enableFreeze(false);
+enableFreeze(true);
 
 const Stack = createNativeStackNavigator();
 
@@ -148,11 +148,25 @@ function AppContent() {
 
   return (
     <NavigationContainer ref={navigationRef}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          animation: 'none',        // ← no transition animation
+          animationTypeForReplace: 'push',  // ← replaces cleanly, no cross-fade
+        }}
+      >
         {isAuthenticated ? (
-          <Stack.Screen name="MainTabs" component={TabNavigator} />
+          <Stack.Screen
+            key="main"
+            name="MainTabs"
+            component={TabNavigator}
+          />
         ) : (
-          <Stack.Screen name="AuthFlow" component={AuthNavigator} />
+          <Stack.Screen
+            key="auth"
+            name="AuthFlow"
+            component={AuthNavigator}
+          />
         )}
       </Stack.Navigator>
     </NavigationContainer>
@@ -223,8 +237,13 @@ function AppShell() {
       // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDbReady, status]);
 
+  useEffect(() => {
+      if (status === 'authenticated') {
+        recordActivity();
+      }
+    }, [status]);
+
   const bootComplete = isDbReady && status !== 'booting';
-console.log('[ENV] SITE_KEY =', env.turnstileSiteKey);
   return (
     <View style={{ flex: 1 }}>
       <GlobalContainer>
@@ -314,7 +333,7 @@ console.log('[ENV] SITE_KEY =', env.turnstileSiteKey);
 
 export default function App() {
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <PersistQueryClientProvider
           client={queryClient}

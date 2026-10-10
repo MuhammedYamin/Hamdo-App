@@ -1,101 +1,246 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
-  View,ScrollView,Image,TouchableOpacity,Modal,Pressable,ImageBackground,
+  View,
+  TouchableOpacity,
+  StatusBar,
+  Image,
+  Alert,
+  Dimensions,
+  StyleSheet,
+  Modal,
+  Pressable
 } from 'react-native';
-import {
-  Settings,Heart,BookOpen, MapPin,LogOut,ChevronRight,Star,LucideIcon,AlertCircle,X,UserPlus
-} from 'lucide-react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ProfileStackParamList } from '../../../navigation/types';
+import LinearGradient from 'react-native-linear-gradient';
+import Feather from 'react-native-vector-icons/Feather';
 import Animated, {
+  useAnimatedScrollHandler,
   useAnimatedStyle,
-  withRepeat,
-  withTiming,
   useSharedValue,
-  withSequence
+  interpolate,
+  interpolateColor,
+  Extrapolate,
 } from 'react-native-reanimated';
-import { Alert } from 'react-native';
+
+import Text from '../../../components/TextWrapper';
 import { useAuth } from '../../../hooks/useAuth';
-import { VerifyEmailBanner } from '../../../components/auth/VerifyEmailBanner';
+import { ProfileBanner } from '../../../components/profile/ProfileBanner';
+import { ProfileStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../types/api.types';
 import { authErrorMessage } from '../../../utils/authErrors';
-import Text from '../../../components/TextWrapper';
+import { getStreak } from '../../../services/profile/streak';
+import { getWeeklyMinutes } from '../../../services/profile/readingSession';
+import { ProfileSheetContent } from '../../../components/profile/ProfileSheetContent';
+import { StreakDetailModal } from '../../../components/profile/StreakDetailModal';
+import { getActiveDates } from '../../../services/profile/streak';
 
-// --- Interfaces ---
+type Nav = NativeStackNavigationProp<ProfileStackParamList, 'ProfileMain'>;
 
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const isSmallScreen = SCREEN_HEIGHT < 720;
 
-interface MenuTileProps {
-  icon: LucideIcon;
-  title: string;
-  sub?: string;
-  isLast?: boolean;
-  onPress?: () => void;
-}
+// ─── Layout constants ───
+const AVATAR_LARGE = isSmallScreen ? 84 : 96;
+const AVATAR_SMALL = 56;
 
-interface SectionTitleProps {
-  title: string;
-}
+const TALL_EXTRA = isSmallScreen ? 210 : 226;
+const COLLAPSED_EXTRA = 72;
+const SCROLL_RANGE = TALL_EXTRA - COLLAPSED_EXTRA;
 
-type HomeScreenNavigationProp = NativeStackNavigationProp<
-  ProfileStackParamList,
-  'ProfileMain'
->;
+const AVATAR_INITIAL_TOP = 56;
+const COLLAPSED_AVATAR_TOP_FROM_INSETS = 1;
+const COLLAPSED_AVATAR_LEFT = 20;
 
-const PREMIUM_GOLD = ['#FFD700', '#FFA500', '#FF8C00'];
-const GOLD_GLOW = '#FFD700';
+const SHEET_RADIUS = 40;
 
+const DEFAULT_NAME_BLOCK_WIDTH = 160;
 
-// --- Main Component ---
+// Gradient configuration — identical in both the fixed background and the
+// header, so they render pixel-for-pixel the same and no seam ever shows.
+const GRADIENT_COLORS = ['#FFFFFF', '#C8E6C9', '#4CAF50', '#0e3611'];
+const GRADIENT_LOCATIONS = [0, 0.04, 0.17, 0.5];
+const GRADIENT_HEIGHT_BASE = 450;
 
-const ProfileScreen: React.FC = () => {
+const ProfileScreen = () => {
   const insets = useSafeAreaInsets();
-  const [isLogoutVisible, setIsLogoutVisible] = useState(false);
-  const navigation = useNavigation<HomeScreenNavigationProp>();
-  const { user, signOut, resendVerificationOtp, refreshUser } = useAuth();
+  const navigation = useNavigation<Nav>();
+  const { user, isEmailVerified, resendVerificationOtp, refreshUser, signOut } =
+    useAuth();
+
   const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [nameBlockWidth, setNameBlockWidth] = useState(DEFAULT_NAME_BLOCK_WIDTH);
+  const [nameBlockHeight, setNameBlockHeight] = useState(40);
+  const [isSignOutVisible, setIsSignOutVisible] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
+  const [isStreakModalVisible, setIsStreakModalVisible] = useState(false);
+  const [activeDates, setActiveDates] = useState<string[]>(() => getActiveDates());
 
-  // 1. SET UP SHARED VALUES
-  const glowOpacity = useSharedValue(0.2);
-  const textScale = useSharedValue(1);
-
-  // 2. DEFINE ANIMATIONS ON MOUNT
-  useEffect(() => {
-    glowOpacity.value = withRepeat(
-      withSequence(
-        withTiming(0.6, { duration: 1500 }),
-        withTiming(0.2, { duration: 1500 })
-      ),
-      -1,
-      true
-    );
-
-    textScale.value = withRepeat(
-      withSequence(
-        withTiming(1.03, { duration: 1000 }),
-        withTiming(1, { duration: 1000 })
-      ),
-      -1,
-      true
-    );
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+  const handleSignOutPress = useCallback(() => {
+    setIsSignOutVisible(true);
   }, []);
 
-  const animatedGlowStyle = useAnimatedStyle(() => ({
-    opacity: glowOpacity.value,
-    filter: `blur(25px)`,
-  }));
-
-  const handleLogout = async () => {
-    setIsLogoutVisible(false);
+  const handleConfirmSignOut = useCallback(async () => {
+    setIsSignOutVisible(false);
     await signOut();
-  };
+  }, [signOut]);
 
-  const BannerImage = require('../../../../assets/images/banner.jpeg')
 
-  const handleVerifyEmailPress = async () => {
+  const [stats, setStats] = useState(() => {
+    const streak = getStreak();
+    return {
+      streak: streak.current,
+      streakLongest: streak.longest,
+      quranMinutes: getWeeklyMinutes('quran'),
+      kitabMinutes: getWeeklyMinutes('kitab'),
+    };
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      // Refresh stats
+      const streak = getStreak();
+      const next = {
+        streak: streak.current,
+        streakLongest: streak.longest,
+        quranMinutes: getWeeklyMinutes('quran'),
+        kitabMinutes: getWeeklyMinutes('kitab'),
+      };
+      setStats((prev) =>
+        prev.streak === next.streak &&
+        prev.streakLongest === next.streakLongest &&
+        prev.quranMinutes === next.quranMinutes &&
+        prev.kitabMinutes === next.kitabMinutes
+          ? prev
+          : next,
+      );
+      setActiveDates(getActiveDates());
+
+      // Trigger ring replay on every visit
+      setFocusKey((k) => k + 1);
+    }, []),
+  );
+
+  const dynamic = useMemo(
+    () => ({
+      gradientHeight: { height: GRADIENT_HEIGHT_BASE + insets.top },
+      settingsRowPadding: {
+        paddingTop: Math.max(insets.top, 32) + 8,
+      },
+      spacerHeight: { height: insets.top + TALL_EXTRA },
+      sheetScrollPadding: { paddingBottom: insets.bottom + 90 },
+    }),
+    [insets.top, insets.bottom],
+  );
+
+  // ─── Animation ───
+  const scrollY = useSharedValue(0);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      scrollY.value = e.contentOffset.y;
+    },
+  });
+
+  const headerAnimatedStyle = useAnimatedStyle(() => {
+    const progress = interpolate(
+      scrollY.value,
+      [0, SCROLL_RANGE],
+      [0, 1],
+      Extrapolate.CLAMP,
+    );
+    const extra = TALL_EXTRA - progress * SCROLL_RANGE;
+    return { height: insets.top + extra };
+  });
+
+  const avatarAnimatedStyle = useAnimatedStyle(() => {
+    const progress = interpolate(
+      scrollY.value,
+      [0, SCROLL_RANGE],
+      [0, 1],
+      Extrapolate.CLAMP,
+    );
+    const size = AVATAR_LARGE - progress * (AVATAR_LARGE - AVATAR_SMALL);
+    const centerX = (SCREEN_WIDTH - AVATAR_LARGE) / 2;
+    const left = centerX + progress * (COLLAPSED_AVATAR_LEFT - centerX);
+    const collapsedTop = insets.top + COLLAPSED_AVATAR_TOP_FROM_INSETS;
+    const top =
+      AVATAR_INITIAL_TOP + progress * (collapsedTop - AVATAR_INITIAL_TOP);
+    return {
+      width: size,
+      height: size,
+      borderRadius: size / 2,
+      left,
+      top,
+      borderWidth: 3 - progress * 2,
+    };
+  });
+
+  const nameBlockAnimatedStyle = useAnimatedStyle(() => {
+    const vProgress = interpolate(
+      scrollY.value,
+      [0, SCROLL_RANGE],
+      [0, 1],
+      Extrapolate.CLAMP,
+    );
+
+    const hProgress = interpolate(
+      scrollY.value,
+      [SCROLL_RANGE * 0.5, SCROLL_RANGE * 0.95],
+      [0, 1],
+      Extrapolate.CLAMP,
+    );
+
+    const avatarCenterY =
+      insets.top + COLLAPSED_AVATAR_TOP_FROM_INSETS + AVATAR_SMALL / 2;
+
+    const initialTop = AVATAR_INITIAL_TOP + AVATAR_LARGE + 12;
+    const finalTop = avatarCenterY - nameBlockHeight / 2;
+    const top = initialTop + vProgress * (finalTop - initialTop);
+
+    const initialCenter = SCREEN_WIDTH / 2;
+    const finalCenter =
+      COLLAPSED_AVATAR_LEFT + AVATAR_SMALL + 16 + nameBlockWidth / 2;
+    const translateX = hProgress * (finalCenter - initialCenter);
+
+    return { top, transform: [{ translateX }] };
+  }, [nameBlockHeight, nameBlockWidth, insets.top]);
+
+  const nameColorStyle = useAnimatedStyle(() => {
+    const progress = interpolate(
+      scrollY.value,
+      [SCROLL_RANGE * 0.35, SCROLL_RANGE * 0.7],
+      [0, 1],
+      Extrapolate.CLAMP,
+    );
+    return {
+      color: interpolateColor(progress, [0, 1], ['#FFFFFF', '#111827']),
+    };
+  });
+
+  const emailColorStyle = useAnimatedStyle(() => {
+    const progress = interpolate(
+      scrollY.value,
+      [SCROLL_RANGE * 0.35, SCROLL_RANGE * 0.7],
+      [0, 1],
+      Extrapolate.CLAMP,
+    );
+    return {
+      color: interpolateColor(
+        progress,
+        [0, 1],
+        ['rgba(255,255,255,0.78)', '#6B7280'],
+      ),
+    };
+  });
+
+  // ─── Handlers ───
+  const handleSettings = useCallback(() => {
+    navigation.navigate('Settings');
+  }, [navigation]);
+
+  const handleVerifyPress = useCallback(async () => {
     if (isSendingOtp) return;
     setIsSendingOtp(true);
     try {
@@ -103,267 +248,422 @@ const ProfileScreen: React.FC = () => {
       navigation.navigate('OtpVerification');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'ALREADY_VERIFIED') {
-        // Race: user verified elsewhere. Just refresh the user object.
         await refreshUser();
         return;
       }
-      // RATE_LIMITED or other: show inline feedback, don't navigate
-      Alert.alert(
-        'Could not send code',
-        authErrorMessage(err),
-      );
+      Alert.alert('Could not send code', authErrorMessage(err));
     } finally {
       setIsSendingOtp(false);
     }
-  };
+  }, [isSendingOtp, resendVerificationOtp, refreshUser, navigation]);
 
+  const handlePremiumPress = useCallback(() => {
+    Alert.alert(
+      'Coming soon',
+      "Hamdoo Membership is launching soon. We'll let you know.",
+    );
+  }, []);
 
+  const handleStreakPress = useCallback(() => {
+    // Refresh in case something changed since last focus.
+    setActiveDates(getActiveDates());
+    setIsStreakModalVisible(true);
+  }, []);
+
+  const showVerifyBanner = !isEmailVerified;
+  const showPremiumBanner = isEmailVerified && !user?.isPremium;
+  const hasBanner = showVerifyBanner || showPremiumBanner;
 
   return (
-    <View className="flex-1">
-      <View className="flex-1 bg-slate-50">
-        <ScrollView showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingBottom: insets.bottom + 50
+    <View className="flex-1 bg-white">
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent
+      />
+
+      {/* Fixed gradient — the same config used inside the header. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={GRADIENT_COLORS}
+        locations={GRADIENT_LOCATIONS}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 0.9 }}
+        style={[styles.gradient, dynamic.gradientHeight]}
+      />
+
+      <Animated.ScrollView
+        style={styles.flex}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={dynamic.sheetScrollPadding}
+      >
+        {/* Collapse spacer */}
+        <View style={dynamic.spacerHeight} />
+
+        {/* Sheet */}
+        <View
+          className="bg-white"
+          style={{
+            borderTopLeftRadius: SHEET_RADIUS,
+            borderTopRightRadius: SHEET_RADIUS,
           }}
         >
+          {hasBanner && (
+            <View className="px-5" style={styles.sheetBannerWrap}>
+              {showVerifyBanner ? (
+                <ProfileBanner
+                  variant="verify"
+                  onPress={handleVerifyPress}
+                  loading={isSendingOtp}
+                />
+              ) : (
+                <ProfileBanner
+                  variant="premium"
+                  onPress={handlePremiumPress}
+                />
+              )}
+            </View>
+          )}
 
-          {/* HEADER SECTION */}
-          <View className="pt-10 pb-16 px-6 rounded-b-[50px] shadow-2xl ">
-            {/* 1. CUSTOM GRADIENT BACKGROUND */}
-            <LinearGradient
-              colors={['#90c292', '#1B5E20', '#132C1D', '#121212']}
-              locations={[0, 0.3, 0.6, 1]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1.2, y: 0.5 }}
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 370,
-                borderBottomLeftRadius: 50,
-                borderBottomRightRadius: 50,
-              }}
+          <ProfileSheetContent
+            stats={stats}
+            onSignOut={handleSignOutPress}
+            replayKey={focusKey}
+            onStreakPress={handleStreakPress}
+          />
+
+        </View>
+      </Animated.ScrollView>
+
+
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.header, headerAnimatedStyle]}
+      >
+        <LinearGradient
+          pointerEvents="none"
+          colors={GRADIENT_COLORS}
+          locations={GRADIENT_LOCATIONS}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 0.9 }}
+          style={[styles.gradient, dynamic.gradientHeight]}
+        />
+
+        {/* Settings gear */}
+        <View
+          className="flex-row justify-end px-5"
+          style={[styles.settingsRow, dynamic.settingsRowPadding]}
+        >
+          <TouchableOpacity
+            testID="profile-settings-button"
+            onPress={handleSettings}
+            activeOpacity={0.85}
+            style={styles.settingsButton}
+          >
+            <Feather name="settings" size={18} color="#0e3611" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Avatar */}
+        <Animated.View style={[styles.avatarWrap, avatarAnimatedStyle]}>
+          {user?.avatarUrl ? (
+            <Image
+              source={{ uri: user.avatarUrl }}
+              style={styles.avatarImage}
             />
-            <View className="items-end mb-6">
+          ) : (
+            <Feather
+              name="user"
+              size={isSmallScreen ? 34 : 40}
+              color="#1B5E20"
+            />
+          )}
+        </Animated.View>
+
+        {/* Name + email — single sliding block */}
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.nameBlockWrap, nameBlockAnimatedStyle]}
+        >
+          <View
+            onLayout={(e) => {
+              const { width, height } = e.nativeEvent.layout;
+              if (width > 0 && Math.abs(width - nameBlockWidth) > 1) {
+                setNameBlockWidth(width);
+              }
+              if (height > 0 && Math.abs(height - nameBlockHeight) > 1) {
+                setNameBlockHeight(height);
+              }
+            }}
+            style={styles.nameBlockInner}
+          >
+            <Animated.Text
+              testID="profile-name-text"
+              numberOfLines={1}
+              style={[styles.nameText, nameColorStyle]}
+            >
+              {user?.name ?? ''}
+            </Animated.Text>
+            <Animated.Text
+              testID="profile-email-text"
+              numberOfLines={1}
+              style={[styles.emailText, emailColorStyle]}
+            >
+              {user?.email ?? ''}
+            </Animated.Text>
+          </View>
+        </Animated.View>
+      </Animated.View>
+
+      <Modal
+             animationType="fade"
+             transparent
+             visible={isSignOutVisible}
+             onRequestClose={() => setIsSignOutVisible(false)}
+             statusBarTranslucent
+             navigationBarTranslucent
+           >
+             <StatusBar
+               barStyle="light-content"
+               backgroundColor="transparent"
+               translucent
+             />
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setIsSignOutVisible(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={styles.modalCard}
+          >
+            {/* Warning icon */}
+            <View style={styles.modalIconWrap}>
+              <Feather name="log-out" size={22} color="#DC2626" />
+            </View>
+
+            <Text variant="semibold" style={styles.modalTitle}>
+              Sign out?
+            </Text>
+            <Text variant="regular" style={styles.modalSubtitle}>
+              You'll need to sign back in to continue.
+            </Text>
+
+            {/* Two buttons side by side, split by a thin divider (iOS alert style) */}
+            <View style={styles.modalButtonRow}>
               <TouchableOpacity
-                activeOpacity={0.7}
-                className="p-2 bg-white/10 rounded-full mt-3"
-                onPress={() => navigation.navigate('Settings')}
+                testID="signout-cancel"
+                onPress={() => setIsSignOutVisible(false)}
+                activeOpacity={0.6}
+                style={styles.modalButtonLeft}
               >
-                <Settings size={22} color="white" />
+                <Text variant="regular" style={styles.modalCancelText}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.modalButtonDivider} />
+
+              <TouchableOpacity
+                testID="signout-confirm"
+                onPress={handleConfirmSignOut}
+                activeOpacity={0.6}
+                style={styles.modalButtonRight}
+              >
+
+                <Text variant="semibold" style={styles.modalSignOutText}>
+                  Sign out
+                </Text>
               </TouchableOpacity>
             </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
-            <View className="items-center">
-              <View className="relative">
-                <Image
-                  source={{ uri: user?.avatarUrl ?? 'https://i.pravatar.cc/150?img=12' }}
-                  className="w-24 h-24 rounded-full border-4 border-emerald-700/50"
-                />
-                <View className="absolute bottom-0 right-0 bg-amber-500 p-1.5 rounded-full border-2 border-emerald-900">
-                  <Star size={12} color="white" fill="white" />
-                </View>
-              </View>
-              <Text className="text-white text-xl font-bold mt-4">
-                {user?.name ?? 'Guest'}
-              </Text>
-              <Text className="text-emerald-200/70 text-sm">
-                {user?.email ?? ''}
-              </Text>
-            </View>
-          </View>
-
-          {/* CONTENT SECTION */}
-          <View className="px-6 -mt-8">
-
-            {/* THE MAIN BANNER */}
-            <TouchableOpacity
-              activeOpacity={1}
-              className="w-full relative items-center justify-center p-[3px] my-5"
-            >
-              {/* --- THE ANIMATED OUTER GOLD GLOW --- */}
-              <Animated.View
-                className="absolute inset-0 rounded-[35px]"
-                style={[animatedGlowStyle, { backgroundColor: GOLD_GLOW }]}
-              />
-
-              {/* THE INNER CARD CONTAINER (The "Gold Border") */}
-              <LinearGradient
-                colors={PREMIUM_GOLD}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                className="w-full rounded-[35px] overflow-hidden"
-              >
-                <ImageBackground
-                  source={BannerImage}
-                  resizeMode="cover"
-                  className="p-7 flex-row justify-between items-center m-[2px] rounded-[34px] overflow-hidden"
-
-               >
-                  <View className="absolute inset-0 " />
-
-                  {/* THE GOLDEN TEXT */}
-                  <View className="z-10 flex-1 pr-4">
-                    <Animated.Text
-                      className="text-white text-xl font-bold tracking-tight"
-                    >
-                      Join Premium
-                    </Animated.Text>
-                    <Text className="text-white text-xs mt-1.5 font-medium leading-4">
-                      Unlock 20+ Qaris, Ad-free Quran {"\n"}& exclusive Kitabs
-                    </Text>
-                  </View>
-
-                  {/* THE GOLD-THEMED BUTTON */}
-                  <View className="bg-amber-400/40 p-3 rounded-full z-10 border border-amber-300/90 shadow-lg">
-                    <ChevronRight color="#FDE68A" size={20} strokeWidth={3} />
-                  </View>
-
-                </ImageBackground>
-              </LinearGradient>
-            </TouchableOpacity>
-
-            <VerifyEmailBanner
-              onPressVerify={handleVerifyEmailPress}
-              isLoading={isSendingOtp}
-            />
-
-            <SectionTitle title="Spiritual Journey" />
-            <View className="bg-white rounded-3xl p-2 shadow-sm mb-6 border border-slate-100">
-              <MenuTile
-                icon={Heart}
-                title="My Favorites"
-                sub="Saved Ayahs & Duas"
-              />
-              <MenuTile
-                icon={BookOpen}
-                title="Khatam Progress"
-                sub="Current: Surah Al-Baqarah"
-              />
-              <MenuTile
-                icon={MapPin}
-                title="Prayer Settings"
-                sub="Hanafi • London, UK"
-                isLast
-              />
-              <MenuTile
-                icon={UserPlus}
-                title="Invite Friends"
-                sub="Grow together in faith"
-                isLast
-              />
-            </View>
-
-            {/* LOGOUT */}
-            <TouchableOpacity
-              onPress={() => setIsLogoutVisible(true)}
-              className="flex-row justify-center items-center py-6 mb-10"
-            >
-              <LogOut size={18} color="#c10303" />
-              <Text className="text-[#c10303] font-bold ml-2 text-base">Sign Out</Text>
-            </TouchableOpacity>
-
-            {/*  MODAL  */}
-            <Modal
-              animationType="fade"
-              transparent={true}
-              visible={isLogoutVisible}
-              onRequestClose={() => setIsLogoutVisible(false)}
-            >
-              <Pressable
-                className="flex-1 bg-black/60 justify-center items-center px-6"
-              >
-                {/* Modal Card */}
-                <Pressable
-                  className="w-full bg-white rounded-[40px] p-8 border border-white/10 shadow-2xl"
-                  onPress={(e) => e.stopPropagation()}
-                >
-                  {/* Icon Header */}
-                  <View className="items-center mb-6">
-                    <View className="bg-red-500/10 p-5 rounded-full border border-red-500/20">
-                      <AlertCircle size={32} color="#EF4444" />
-                    </View>
-                  </View>
-
-                  {/* Text Content */}
-                  <Text className="text-black text-2xl font-bold text-center mb-2">
-                    Logging Out?
-                  </Text>
-                  <Text className="text-gray-600 text-center text-[15px] leading-6 px-4">
-                    Are you sure you want to sign out? You'll need to log back in to access your spiritual progress.
-                  </Text>
-
-                  {/* Action Buttons */}
-                  <View className="mt-8 space-y-3 gap-3">
-                    <TouchableOpacity
-                      onPress={handleLogout}
-                      activeOpacity={0.8}
-                      className="bg-[#90c292] py-4 rounded-2xl flex-row justify-center items-center shadow-lg shadow-[#90c292]/20"
-                    >
-                      <Text className="text-[#132C1D] font-bold text-base uppercase tracking-widest">
-                        Yes, Sign Out
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      onPress={() => setIsLogoutVisible(false)}
-                      activeOpacity={0.7}
-                      className="bg-white/5 py-4 rounded-2xl border border-black"
-                    >
-                      <Text className="text-black font-bold text-base text-center">
-                        Cancel
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Close "X" Button */}
-                  <TouchableOpacity
-                    onPress={() => setIsLogoutVisible(false)}
-                    className="absolute top-6 right-6 p-1 bg-black rounded-full"
-                  >
-                    <X size={16} color="rgba(255, 255, 255, 1)" />
-                  </TouchableOpacity>
-                </Pressable>
-              </Pressable>
-            </Modal>
-
-
-          </View>
-        </ScrollView>
-      </View>
+      <StreakDetailModal
+        visible={isStreakModalVisible}
+        onClose={() => setIsStreakModalVisible(false)}
+        current={stats.streak}
+        longest={stats.streakLongest}
+        activeDates={activeDates}
+      />
     </View>
   );
 };
 
-const SectionTitle: React.FC<SectionTitleProps> = ({ title }) => (
-  <Text className="text-slate-400 text-[11px] font-bold uppercase tracking-[2px] ml-4 mb-3">
-    {title}
-  </Text>
-);
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
 
-const MenuTile: React.FC<MenuTileProps> = ({
-  icon: IconComp,
-  title,
-  sub,
-  isLast,
-  onPress
-}) => (
-  <TouchableOpacity
-    onPress={onPress}
-    activeOpacity={0.6}
-    className={`flex-row items-center p-4 ${!isLast ? 'border-b border-slate-50' : ''}`}
-  >
-    <View className="bg-emerald-50 p-2.5 rounded-2xl mr-4 border border-emerald-100/50">
-      <IconComp size={20} color="#064e3b" strokeWidth={2.5} />
-    </View>
-    <View className="flex-1">
-      <Text className="text-slate-800 font-bold text-[15px]">{title}</Text>
-      {sub && <Text className="text-slate-400 text-xs mt-0.5 font-medium">{sub}</Text>}
-    </View>
-    <ChevronRight size={16} color="#cbd5e1" strokeWidth={3} />
-  </TouchableOpacity>
-);
+  gradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+
+  // Header — rounded bottom corners, gradient inside
+  header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
+    borderBottomLeftRadius: SHEET_RADIUS,
+    borderBottomRightRadius: SHEET_RADIUS,
+  },
+
+  settingsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 20,
+  },
+  settingsButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+
+  avatarWrap: {
+    position: 'absolute',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderColor: 'rgba(255,255,255,0.7)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
+    elevation: 8,
+    overflow: 'hidden',
+  },
+  avatarImage: { width: '100%', height: '100%' },
+
+  nameBlockWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  nameBlockInner: {
+    alignItems: 'center',
+  },
+  nameText: {
+    fontSize: isSmallScreen ? 18 : 20,
+    fontWeight: '600',
+  },
+  emailText: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+
+  sheetBannerWrap: { marginTop: 24 },
+  statsCard: {
+    shadowColor: '#0e3611',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    elevation: 3,
+  },
+  statsDivider: {
+    width: 1,
+    backgroundColor: '#F3F4F6',
+    marginVertical: 18,
+  },
+  streakIconBubble: { backgroundColor: '#ECFDF5' },
+  quranIconBubble: { backgroundColor: '#EFF6FF' },
+  kitabIconBubble: { backgroundColor: '#FFF7ED' },
+
+  placeholderCard: { height: 140 },
+  placeholderCardTall: { height: 180 },
+  quickLinkRow: { gap: 12 },
+  quickLinkTile: { width: '48%', height: 100 },
+  signOutPlaceholder: { width: 160, height: 48 },
+
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 40,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    paddingTop: 24,
+    paddingHorizontal: 20,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 10,
+  },
+  modalIconWrap: {
+    alignSelf: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FEF2F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  modalTitle: {
+    color: '#111827',
+    fontSize: 17,
+    textAlign: 'center',
+    letterSpacing: -0.2,
+    marginBottom: 6,
+  },
+  modalSubtitle: {
+    color: '#6B7280',
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  modalButtonRow: {
+    flexDirection: 'row',
+    height: 52,
+    marginHorizontal: -20,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  modalButtonLeft: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalButtonRight: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+  },
+  modalButtonDivider: {
+    width: 1,
+    backgroundColor: '#F3F4F6',
+  },
+  modalCancelText: {
+    color: '#6B7280',
+    fontSize: 15,
+  },
+  modalSignOutText: {
+    color: '#DC2626',
+    fontSize: 15,
+    marginLeft: 6,
+  },
+});
 
 export default ProfileScreen;

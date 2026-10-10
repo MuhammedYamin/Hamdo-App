@@ -20,6 +20,7 @@ import type {
   UpdateMeRequest,
   User,
 } from '../types/auth.types';
+import { Keyboard } from 'react-native';
 
 // ─────────────────────────────────────────────────────────────
 // State machine
@@ -130,14 +131,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   // ── Actions ────────────────────────────────────────────────
-  const signUp = useCallback(async (req: RegisterRequest) => {
-    const session = await authApi.register(req);
+  const signIn = useCallback(async (req: LoginRequest) => {
+    const session = await authApi.login(req);
+    Keyboard.dismiss();              // ← add
     await tokenManager.setSession(session);
     dispatch({ type: 'AUTHENTICATED', user: session.user });
   }, []);
 
-  const signIn = useCallback(async (req: LoginRequest) => {
-    const session = await authApi.login(req);
+  const signUp = useCallback(async (req: RegisterRequest) => {
+    const session = await authApi.register(req);
+    Keyboard.dismiss();              // ← add
     await tokenManager.setSession(session);
     dispatch({ type: 'AUTHENTICATED', user: session.user });
   }, []);

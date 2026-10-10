@@ -1,28 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import {
   View,
-  Text,
   TextInput,
   TouchableOpacity,
   ImageBackground,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
   Alert,
+  Dimensions,
+  StyleSheet,
+  Keyboard,
 } from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-import { AuthStackParamList } from '../../navigation/types';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-
+import Text from '../../components/TextWrapper';
 import { useAuth } from '../../hooks/useAuth';
 import { turnstileService } from '../../services/auth/turnstile';
 import { ApiError } from '../../types/api.types';
 import { authErrorMessage, fieldErrorsFromApi } from '../../utils/authErrors';
 import { useSubmitGuard } from '../../hooks/useSubmitGuard';
+import { AuthStackParamList } from '../../navigation/types';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<
   AuthStackParamList,
@@ -31,33 +32,64 @@ type LoginScreenNavigationProp = NativeStackNavigationProp<
 
 const THEME_GREEN = '#00B761';
 const THEME_GREEN_DISABLED = '#7ED0A6';
-const TEXT_DARK_GRAY = '#333';
-const TEXT_LIGHT_GRAY = '#999';
-const BORDER_COLOR = '#E6E6E6';
+const TEXT_DARK = '#111827';
+const TEXT_MUTED = '#9CA3AF';
+const BORDER = '#E5E7EB';
 const ERROR_RED = '#DC2626';
 
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const isSmallScreen = SCREEN_HEIGHT < 720;
+
+const INPUT_HEIGHT = isSmallScreen ? 48 : 52;
+const ERROR_SLOT = 16;
+const FORM_ERROR_SLOT = 22;
+
 const LoginScreen = () => {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<LoginScreenNavigationProp>();
   const { signIn } = useAuth();
-
   const { isSubmitting, run } = useSubmitGuard();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const SCROLL_CONTENT_STYLE = { flexGrow: 1 } as const;
-  const ERROR_BG = '#FEE2E2';
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-
-  // Warm Turnstile so submit doesn't pay the WebView latency.
   useEffect(() => {
     turnstileService.prewarm();
+  }, []);
+
+  // Track keyboard height so we can push ONLY the sheet up.
+  // Greeting above shrinks via flex automatically.
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
   }, []);
 
   const clearErrors = () => {
     setFormError(null);
     setFieldErrors({});
+  };
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    if (formError) setFormError(null);
   };
 
   const validate = (): boolean => {
@@ -85,7 +117,6 @@ const LoginScreen = () => {
         });
       } catch (err) {
         turnstileService.invalidate();
-
         if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
           setFieldErrors(fieldErrorsFromApi(err));
         }
@@ -105,175 +136,362 @@ const LoginScreen = () => {
     Alert.alert('Coming soon', 'Password reset will be available soon.');
   };
 
-  return (
-    <KeyboardAvoidingView
-      className="flex-1"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View className="flex-1 bg-black/90">
-        <KeyboardAwareScrollView
-          enableOnAndroid={true}
-          extraScrollHeight={50}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={SCROLL_CONTENT_STYLE}
-        >
-          <View className="h-[400px] w-full">
-            <ImageBackground
-              source={require('../../../assets/images/texture.webp')}
-              className="flex-1 w-full"
-              resizeMode="cover"
-            />
+  const togglePassword = () => {
+    setPasswordVisible((v) => !v);
+  };
 
-            <View className="absolute top-36 left-10">
-              <Text className="text-white text-6xl font-extrabold mb-1">Hello!</Text>
-              <Text className="text-white text-6xl font-medium"> السلام عليكم</Text>
+  const fieldBorderColor = (field: string) => {
+    if (fieldErrors[field]) return ERROR_RED;
+    if (focusedField === field) return THEME_GREEN;
+    return BORDER;
+  };
+
+  const keyboardOpen = keyboardHeight > 0;
+
+  return (
+    <View style={styles.root}>
+      {/* Background image — top 60% only */}
+      <ImageBackground
+        source={require('../../../assets/images/texture.webp')}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: SCREEN_HEIGHT * 0.6,
+        }}
+        resizeMode="cover"
+      />
+
+      {/* Greeting — flex: 1, absorbs keyboard push.
+          Fades out when keyboard is open so it doesn't try to render in
+          the shrunken space. */}
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          paddingHorizontal: 32,
+          paddingTop: insets.top,
+          overflow: 'hidden',
+          opacity: keyboardOpen ? 0 : 1,
+        }}
+      >
+        <Text
+          variant="semibold"
+          style={{
+            color: '#FFFFFF',
+            fontSize: isSmallScreen ? 38 : 46,
+            lineHeight: isSmallScreen ? 48 : 58,
+            letterSpacing: -0.6,
+            textAlign: 'right',
+          }}
+        >
+          السلام عليكم
+        </Text>
+        <Text
+          variant="semibold"
+          style={{
+            color: '#FFFFFF',
+            fontSize: isSmallScreen ? 38 : 46,
+            lineHeight: isSmallScreen ? 48 : 58,
+            letterSpacing: -0.6,
+            textAlign: 'left',
+            marginTop: 2,
+          }}
+        >
+          Hello!
+        </Text>
+      </View>
+
+      {/* Sheet — pushed up by exactly keyboard height.
+          The space below (where the keyboard is) is white (root bg) → no seam. */}
+      <View
+        style={{
+          paddingBottom: keyboardHeight,
+          backgroundColor: '#FFFFFF',
+          borderTopLeftRadius: 36,
+          borderTopRightRadius: 36,
+          overflow: 'hidden',
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            paddingHorizontal: isSmallScreen ? 24 : 28,
+            paddingTop: isSmallScreen ? 22 : 28,
+            paddingBottom: Math.max(insets.bottom, 16) + 12,
+          }}
+        >
+          {/* Google */}
+          <TouchableOpacity
+            onPress={handleGoogle}
+            activeOpacity={0.85}
+            style={{
+              height: INPUT_HEIGHT,
+              borderWidth: 1,
+              borderColor: BORDER,
+              borderRadius: INPUT_HEIGHT / 2,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Image
+              source={require('../../../assets/images/google-logo.webp')}
+              style={{ width: 18, height: 18, marginRight: 10 }}
+            />
+            <Text variant="medium" style={{ fontSize: 14, color: TEXT_DARK }}>
+              Continue with Google
+            </Text>
+          </TouchableOpacity>
+
+          {/* OR */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginTop: 12,
+              marginBottom: 12,
+            }}
+          >
+            <View style={{ flex: 1, height: 1, backgroundColor: BORDER }} />
+            <Text
+              variant="regular"
+              style={{
+                marginHorizontal: 12,
+                fontSize: 10,
+                color: TEXT_MUTED,
+                letterSpacing: 2,
+              }}
+            >
+              OR
+            </Text>
+            <View style={{ flex: 1, height: 1, backgroundColor: BORDER }} />
+          </View>
+
+          {/* Email */}
+          <View>
+            <View
+              style={{
+                height: INPUT_HEIGHT,
+                borderWidth: 1,
+                borderColor: fieldBorderColor('email'),
+                borderRadius: INPUT_HEIGHT / 2,
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 20,
+              }}
+            >
+              <Feather name="mail" size={18} color={TEXT_MUTED} />
+              <TextInput
+                style={{
+                  flex: 1,
+                  marginLeft: 12,
+                  fontSize: 15,
+                  color: TEXT_DARK,
+                  paddingVertical: 0,
+                }}
+                placeholder="Email"
+                placeholderTextColor={TEXT_MUTED}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={email}
+                onChangeText={(v) => {
+                  setEmail(v);
+                  clearFieldError('email');
+                }}
+                editable={!isSubmitting}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField(null)}
+                selectionColor={THEME_GREEN}
+              />
+            </View>
+            <View style={{ height: ERROR_SLOT, justifyContent: 'center' }}>
+              {fieldErrors.email ? (
+                <Animated.View entering={FadeIn.duration(140)}>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: ERROR_RED,
+                      paddingHorizontal: 20,
+                    }}
+                  >
+                    {fieldErrors.email}
+                  </Text>
+                </Animated.View>
+              ) : null}
             </View>
           </View>
 
-          <View className="flex-1 bg-white -mt-10 rounded-t-[40px] px-8 pt-12 pb-12">
-            {/* Google Login Button */}
-            <TouchableOpacity
-              className="flex-row items-center justify-center border rounded-full py-3 mb-8"
-              style={{ borderColor: BORDER_COLOR }}
-              onPress={handleGoogle}
-              activeOpacity={0.8}
+          {/* Password */}
+          <View>
+            <View
+              style={{
+                height: INPUT_HEIGHT,
+                borderWidth: 1,
+                borderColor: fieldBorderColor('password'),
+                borderRadius: INPUT_HEIGHT / 2,
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 20,
+              }}
             >
-              <Image
-                source={require('../../../assets/images/google-logo.webp')}
-                className="w-5 h-5 mr-3"
+              <Feather name="lock" size={18} color={TEXT_MUTED} />
+              <TextInput
+                style={{
+                  flex: 1,
+                  marginLeft: 12,
+                  fontSize: 15,
+                  color: TEXT_DARK,
+                  paddingVertical: 0,
+                }}
+                placeholder="Password"
+                placeholderTextColor={TEXT_MUTED}
+                secureTextEntry={!passwordVisible}
+                value={password}
+                onChangeText={(v) => {
+                  setPassword(v);
+                  clearFieldError('password');
+                }}
+                editable={!isSubmitting}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
+                selectionColor={THEME_GREEN}
               />
-              <Text className="text-lg font-semibold" style={{ color: TEXT_DARK_GRAY }}>
-                Continue with Google
-              </Text>
-            </TouchableOpacity>
-
-            <View className="items-center mb-8">
-              <Text className="text-base font-medium" style={{ color: TEXT_LIGHT_GRAY }}>
-                or
-              </Text>
-            </View>
-
-            {/* Email Input */}
-            <View className="mb-6">
-              <View
-                className="flex-row items-center border rounded-full px-5 py-3"
-                style={{ borderColor: fieldErrors.email ? ERROR_RED : BORDER_COLOR }}
+              <TouchableOpacity
+                onPress={togglePassword}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Feather name="mail" size={20} color={TEXT_LIGHT_GRAY} />
-                <TextInput
-                  className="flex-1 text-base ml-3"
-                  style={{ color: TEXT_DARK_GRAY }}
-                  placeholder="Email"
-                  placeholderTextColor={TEXT_LIGHT_GRAY}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={email}
-                  onChangeText={setEmail}
-                  editable={!isSubmitting}
+                <Feather
+                  name={passwordVisible ? 'eye' : 'eye-off'}
+                  size={18}
+                  color={TEXT_MUTED}
                 />
-              </View>
-              {fieldErrors.email ? (
-                <Text className="text-xs mt-1 ml-3" style={{ color: ERROR_RED }}>
-                  {fieldErrors.email}
-                </Text>
-              ) : null}
+              </TouchableOpacity>
             </View>
-
-            {/* Password Input */}
-            <View className="mb-2">
-              <View
-                className="flex-row items-center border rounded-full px-5 py-3"
-                style={{ borderColor: fieldErrors.password ? ERROR_RED : BORDER_COLOR }}
-              >
-                <Feather name="lock" size={20} color={TEXT_LIGHT_GRAY} />
-                <TextInput
-                  className="flex-1 text-base ml-3"
-                  style={{ color: TEXT_DARK_GRAY }}
-                  placeholder="Password"
-                  placeholderTextColor={TEXT_LIGHT_GRAY}
-                  secureTextEntry={!passwordVisible}
-                  value={password}
-                  onChangeText={setPassword}
-                  editable={!isSubmitting}
-                />
-                <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)}>
-                  <Feather
-                    name={passwordVisible ? 'eye' : 'eye-off'}
-                    size={20}
-                    color={TEXT_LIGHT_GRAY}
-                  />
-                </TouchableOpacity>
-              </View>
+            <View style={{ height: ERROR_SLOT, justifyContent: 'center' }}>
               {fieldErrors.password ? (
-                <Text className="text-xs mt-1 ml-3" style={{ color: ERROR_RED }}>
-                  {fieldErrors.password}
-                </Text>
+                <Animated.View entering={FadeIn.duration(140)}>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: ERROR_RED,
+                      paddingHorizontal: 20,
+                    }}
+                  >
+                    {fieldErrors.password}
+                  </Text>
+                </Animated.View>
               ) : null}
             </View>
+          </View>
 
-            {/* Forgot Password Link */}
-            <TouchableOpacity className="items-end mb-6 mr-1" onPress={handleForgot}>
-              <Text className="text-sm font-semibold" style={{ color: TEXT_DARK_GRAY }}>
-                Forgot Password?
-              </Text>
-            </TouchableOpacity>
+          {/* Forgot password */}
+          <TouchableOpacity
+            onPress={handleForgot}
+            style={{ alignSelf: 'flex-end', marginTop: 4 }}
+          >
+            <Text variant="medium" style={{ fontSize: 12, color: TEXT_DARK }}>
+              Forgot Password?
+            </Text>
+          </TouchableOpacity>
 
-            {/* Form-level error */}
+          {/* Form error slot — always reserved */}
+          <View
+            style={{
+              height: FORM_ERROR_SLOT,
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginTop: 10,
+            }}
+          >
             {formError ? (
-              <View
-                className="mb-4 rounded-2xl px-4 py-3"
-                style={{ backgroundColor: ERROR_BG }}
-              >
+              <Animated.View entering={FadeIn.duration(160)}>
                 <Text
-                  className="text-sm text-center"
-                  style={{ color: ERROR_RED }}
+                  style={{
+                    fontSize: 12,
+                    color: ERROR_RED,
+                    textAlign: 'center',
+                  }}
                 >
                   {formError}
                 </Text>
-              </View>
+              </Animated.View>
             ) : null}
-
-            <View className="flex-1" />
-
-            {/* Green Login Button */}
-            <TouchableOpacity
-              testID="login-submit"
-              className="w-full py-4 rounded-full items-center mb-6 shadow-md"
-              style={{
-                backgroundColor: isSubmitting ? THEME_GREEN_DISABLED : THEME_GREEN,
-              }}
-              activeOpacity={0.8}
-              disabled={isSubmitting}
-              onPress={handleLogin}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text className="text-white text-lg font-bold">Login</Text>
-              )}
-            </TouchableOpacity>
-
-            {/* Footer Text */}
-            <View className="flex-row justify-center">
-              <Text className="text-sm font-semibold" style={{ color: TEXT_LIGHT_GRAY }}>
-                Don't have account?{' '}
-              </Text>
-              <TouchableOpacity
-                testID="login-signup-link"
-                onPress={() => navigation.navigate('Register')}
-              >
-                <Text className="text-sm font-semibold" style={{ color: THEME_GREEN }}>
-                  Sign Up
-                </Text>
-              </TouchableOpacity>
-            </View>
           </View>
-        </KeyboardAwareScrollView>
+
+          {/* Login */}
+          <TouchableOpacity
+            testID="login-submit"
+            onPress={handleLogin}
+            disabled={isSubmitting}
+            activeOpacity={0.85}
+            style={{
+              height: INPUT_HEIGHT + 2,
+              backgroundColor: isSubmitting
+                ? THEME_GREEN_DISABLED
+                : THEME_GREEN,
+              borderRadius: (INPUT_HEIGHT + 2) / 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: THEME_GREEN,
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: 0.28,
+              shadowRadius: 12,
+              elevation: 6,
+              marginTop: 10,
+            }}
+          >
+            {isSubmitting ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text
+                variant="bold"
+                style={{ color: '#FFFFFF', fontSize: 15, letterSpacing: 0.3 }}
+              >
+                Login
+              </Text>
+            )}
+          </TouchableOpacity>
+
+          {/* Sign up */}
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'center',
+              marginTop: 14,
+            }}
+          >
+            <Text variant="regular" style={{ fontSize: 13, color: TEXT_MUTED }}>
+              Don't have an account?{' '}
+            </Text>
+            <TouchableOpacity
+              testID="login-signup-link"
+              onPress={() => navigation.navigate('Register')}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            >
+              <Text
+                variant="semibold"
+                style={{ fontSize: 13, color: THEME_GREEN }}
+              >
+                Sign Up
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    // White root — this is what fills the strip below the sheet when the
+    // keyboard pushes it up. Matches the sheet → no visible gap.
+    backgroundColor: '#FFFFFF',
+  },
+});
 
 export default LoginScreen;

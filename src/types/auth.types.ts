@@ -10,13 +10,15 @@ export type User = {
   avatarUrl: string | null;
   provider: AuthProvider;
   emailVerified: boolean;
+  bio: string | null;          // ← add
+  isPremium: boolean;          // ← add
   role: UserRole;
   scholarStatus: ScholarStatus;
   gender: Gender | null;
-  dob: string | null;      // DD-MM-YYYY
+  dob: string | null;
   phone: string | null;
-  createdAt: string;       // ISO
-  updatedAt: string;       // ISO
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type AuthSession = {
@@ -51,6 +53,7 @@ export type UpdateMeRequest = {
   gender?: Gender | null;
   dob?: string | null;
   phone?: string | null;
+  bio?: string | null;         // ← add
 };
 
 export type ForgotPasswordRequest = {

@@ -21,6 +21,7 @@ import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import Text from '../../../components/TextWrapper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTodayHijri } from '../../../hooks/useTodayHijri';
+import { getFriendlyMonthName } from '../../../utils/hijriMonths';
 
 
 
@@ -216,7 +217,7 @@ const HomeScreen: React.FC = () => {
 
         {/* INDEX 1:  LINKS SECTION */}
         <View className="bg-white rounded-t-[40px]">
-          <View className="pt-6 px-3 pb-3">
+          <View className="pt-3 px-3 pb-3">
 
             <View className="flex-row">
 
@@ -269,19 +270,20 @@ const HomeScreen: React.FC = () => {
         <View className="px-5 bg-white">
 
           {/* CALENDAR */}
-          <View className="mb-6">
+          <View className="mb-4">
             <TouchableOpacity onPress={() => navigation.navigate('Calender')}>
               <ImageBackground
                 source={require("../../../../assets/images/calender_bg.webp")}
-                className="w-full h-52 rounded-3xl overflow-hidden p-6 justify-center"
+                className="w-full h-40 rounded-3xl overflow-hidden p-6 justify-center"
                 imageStyle={{ borderRadius: 24 }}
               >
-                <Text className="text-white/80 text-sm font-medium tracking-wide">
-                  Islamic Calendar
+                <Text variant="semibold" className="text-white/80 text-xl tracking-widest">
+                  HIJRI
                 </Text>
 
                 {day && (
                   <View className="flex-row items-baseline mt-2">
+                    {/* Large Day Number */}
                     <Text
                       variant="bold"
                       className="text-white text-7xl font-black tracking-tighter"
@@ -289,21 +291,21 @@ const HomeScreen: React.FC = () => {
                       {day}
                     </Text>
 
-                    <View className="ml-4 justify-center">
-                      <Text
-                        variant="semibold"
-                        className="text-white/90 text-sm font-bold uppercase tracking-wider"
-                      >
-                        {year}
-                      </Text>
+                    {/* Month (middle) */}
+                    <Text
+                      variant="semibold"
+                      className="text-white text-4xl font-bold tracking-wide ml-3"
+                    >
+                      {getFriendlyMonthName(monthName)}
+                    </Text>
 
-                      <Text
-                        variant="semibold"
-                        className="text-white text-2xl font-bold leading-tight mt-0.5"
-                      >
-                        {monthName}
-                      </Text>
-                    </View>
+                    {/* Year (end) */}
+                    <Text
+                      variant="semibold"
+                      className="text-white/90 text-xl uppercase tracking-wider ml-3"
+                    >
+                      {year}
+                    </Text>
                   </View>
                 )}
               </ImageBackground>

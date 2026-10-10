@@ -39,6 +39,8 @@ const user: User = {
   avatarUrl: null,
   provider: 'email',
   emailVerified: false,
+  bio: null,             // ← add
+  isPremium: false,      // ← add
   role: 'USER',
   scholarStatus: 'NONE',
   gender: null,
