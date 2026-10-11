@@ -25,6 +25,7 @@ import Slider from '@react-native-community/slider';
 import { getSurahInfoByPage } from '../../../../services/surahPageMapping';
 import { AyahAudioPlayerModal } from '../../../../components/AyahAudioPlayerModal';
 import { SystemBars } from 'react-native-edge-to-edge';
+import { saveLastReadQuran } from '../../../../services/profile/recentReads';
 
 // Constants and configuration
   const fontCss = Platform.select({
@@ -993,6 +994,12 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
       saveLastReadSurah(_currentSurahNumber);
     }
   }, [_currentSurahNumber]);
+
+  useEffect(() => {
+    if (currentPageNum >= 1 && currentPageNum <= TOTAL_MUSHAF_PAGES) {
+      saveLastReadQuran(currentPageNum);
+    }
+  }, [currentPageNum]);
 
   // Check bookmark status
   useEffect(() => {

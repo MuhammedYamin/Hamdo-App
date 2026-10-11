@@ -36,6 +36,7 @@ export type ProfileStackParamList = {
   Terms: undefined;
   Privacy: undefined;
   OtpVerification: undefined
+  QuranReader: { mode: 'surah' | 'juz' | 'page'; targetId: number };
 };
 
 export type EmadrasaStackParamList = {

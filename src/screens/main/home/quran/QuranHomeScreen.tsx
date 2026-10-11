@@ -400,7 +400,6 @@ export default function QuranHomeScreen() {
                   borderColor: "#F3F4F6",
                 }}
               >
-                {/* Entire Search Row is now pressable */}
                 <Pressable
                   onPress={() => inputRef.current?.focus()}
                   style={{

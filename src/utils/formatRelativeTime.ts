@@ -59,3 +59,24 @@ export const formatRelativeTime = (
 
   return plural(Math.floor(diff / YEAR), 'year');
 };
+
+/**
+ * Compact relative-time formatter for chips and inline labels.
+ * Same buckets as `formatRelativeTime`, but shortened:
+ *   now · 5m · 2h · yesterday · 3d · 2w · 4mo · 1y
+ * Future timestamps clamp to "now".
+ */
+export const formatRelativeTimeShort = (
+  ms: number,
+  now: number = Date.now(),
+): string => {
+  const diff = now - ms;
+  if (diff < MINUTE) return 'now';
+  if (diff < HOUR) return `${Math.floor(diff / MINUTE)}m`;
+  if (diff < DAY) return `${Math.floor(diff / HOUR)}h`;
+  if (diff < 2 * DAY) return 'yesterday';
+  if (diff < WEEK) return `${Math.floor(diff / DAY)}d`;
+  if (diff < MONTH) return `${Math.floor(diff / WEEK)}w`;
+  if (diff < YEAR) return `${Math.floor(diff / MONTH)}mo`;
+  return `${Math.floor(diff / YEAR)}y`;
+};

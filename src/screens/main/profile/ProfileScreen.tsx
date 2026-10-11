@@ -35,6 +35,14 @@ import { getWeeklyMinutes } from '../../../services/profile/readingSession';
 import { ProfileSheetContent } from '../../../components/profile/ProfileSheetContent';
 import { StreakDetailModal } from '../../../components/profile/StreakDetailModal';
 import { getActiveDates } from '../../../services/profile/streak';
+import {
+  getLastReadQuran,
+  getLastReadKitab,
+} from '../../../services/profile/recentReads';
+import type {
+  LastReadQuran,
+  LastReadKitab,
+} from '../../../components/profile/ContinueReadingSection';
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, 'ProfileMain'>;
 
@@ -76,6 +84,12 @@ const ProfileScreen = () => {
   const [focusKey, setFocusKey] = useState(0);
   const [isStreakModalVisible, setIsStreakModalVisible] = useState(false);
   const [activeDates, setActiveDates] = useState<string[]>(() => getActiveDates());
+  const [lastReadQuran, setLastReadQuran] = useState<LastReadQuran>(
+    () => getLastReadQuran(),
+  );
+  const [lastReadKitab, setLastReadKitab] = useState<LastReadKitab>(
+    () => getLastReadKitab(),
+  );
 
   const handleSignOutPress = useCallback(() => {
     setIsSignOutVisible(true);
@@ -116,6 +130,8 @@ const ProfileScreen = () => {
           : next,
       );
       setActiveDates(getActiveDates());
+      setLastReadQuran(getLastReadQuran());
+      setLastReadKitab(getLastReadKitab());
 
       // Trigger ring replay on every visit
       setFocusKey((k) => k + 1);
@@ -270,6 +286,26 @@ const ProfileScreen = () => {
     setIsStreakModalVisible(true);
   }, []);
 
+  const handleResumeQuran = useCallback(
+    (page: number) => {
+      navigation.navigate('QuranReader', {
+        mode: 'page',
+        targetId: page,
+      });
+    },
+    [navigation],
+  );
+
+  const handleResumeKitab = useCallback(
+    (_kitabId: string) => {
+      // Kitab detail/reader wiring ships in Stage 4. Once KitabReaderScreen
+      // accepts a `kitabId` param, we'll push it inside ProfileStack the
+      // same way — for now this jumps to Kitab home in the Home tab.
+      navigation.getParent()?.navigate('Home', { screen: 'Kitab' });
+    },
+    [navigation],
+  );
+
   const showVerifyBanner = !isEmailVerified;
   const showPremiumBanner = isEmailVerified && !user?.isPremium;
   const hasBanner = showVerifyBanner || showPremiumBanner;
@@ -329,11 +365,14 @@ const ProfileScreen = () => {
 
           <ProfileSheetContent
             stats={stats}
+            lastReadQuran={lastReadQuran}
+            lastReadKitab={lastReadKitab}
             onSignOut={handleSignOutPress}
             replayKey={focusKey}
             onStreakPress={handleStreakPress}
+            onResumeQuran={handleResumeQuran}
+            onResumeKitab={handleResumeKitab}
           />
-
         </View>
       </Animated.ScrollView>
 

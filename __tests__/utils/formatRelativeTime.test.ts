@@ -1,4 +1,5 @@
-import { formatRelativeTime } from '../../src/utils/formatRelativeTime';
+import { formatRelativeTime,  formatRelativeTimeShort,  } from '../../src/utils/formatRelativeTime';
+
 
 const NOW = new Date('2026-10-04T12:00:00Z').getTime();
 
@@ -67,5 +68,52 @@ describe('formatRelativeTime', () => {
     expect(ago(1 * HOUR)).toBe('1 hour ago');
     expect(ago(1 * WEEK)).toBe('1 week ago');
     expect(ago(1 * MONTH)).toBe('1 month ago');
+  });
+
+  describe('formatRelativeTimeShort', () => {
+    const agoShort = (ms: number) => formatRelativeTimeShort(NOW - ms, NOW);
+
+    it('returns "now" for sub-minute gaps', () => {
+      expect(agoShort(0)).toBe('now');
+      expect(agoShort(30 * SECOND)).toBe('now');
+    });
+
+    it('returns "now" for future timestamps', () => {
+      expect(formatRelativeTimeShort(NOW + 10 * MINUTE, NOW)).toBe('now');
+    });
+
+    it('returns minutes as "Nm"', () => {
+      expect(agoShort(MINUTE)).toBe('1m');
+      expect(agoShort(59 * MINUTE)).toBe('59m');
+    });
+
+    it('returns hours as "Nh"', () => {
+      expect(agoShort(HOUR)).toBe('1h');
+      expect(agoShort(23 * HOUR)).toBe('23h');
+    });
+
+    it('returns "yesterday" for 1-2 day gaps', () => {
+      expect(agoShort(25 * HOUR)).toBe('yesterday');
+    });
+
+    it('returns days as "Nd"', () => {
+      expect(agoShort(2 * DAY)).toBe('2d');
+      expect(agoShort(6 * DAY)).toBe('6d');
+    });
+
+    it('returns weeks as "Nw"', () => {
+      expect(agoShort(7 * DAY)).toBe('1w');
+      expect(agoShort(29 * DAY)).toBe('4w');
+    });
+
+    it('returns months as "Nmo"', () => {
+      expect(agoShort(30 * DAY)).toBe('1mo');
+      expect(agoShort(90 * DAY)).toBe('3mo');
+    });
+
+    it('returns years as "Ny"', () => {
+      expect(agoShort(365 * DAY)).toBe('1y');
+      expect(agoShort(365 * DAY * 2)).toBe('2y');
+    });
   });
 });

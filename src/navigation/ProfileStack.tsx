@@ -6,6 +6,7 @@ import { ProfileStackParamList } from './types';
 import ProfileScreen from '../screens/main/profile/ProfileScreen';
 import SettingsScreen from '../screens/main/profile/SettingsScreen';
 import OtpScreen from '../screens/auth/OtpScreen';
+import QuranReaderScreen from '../screens/main/home/quran/QuranReaderScreen';
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
 
@@ -30,6 +31,11 @@ export default function ProfileStack() {
       <Stack.Screen
         name="OtpVerification"
         component={OtpScreen}
+      />
+      <Stack.Screen
+        name="QuranReader"
+        component={QuranReaderScreen}
+        options={{ headerShown: false }}
       />
     </Stack.Navigator>
   );

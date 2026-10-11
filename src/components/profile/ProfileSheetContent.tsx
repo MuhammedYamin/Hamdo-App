@@ -2,13 +2,16 @@ import React from 'react';
 import {
   View,
   TouchableOpacity,
-  Image,
   StyleSheet,
 } from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 import LinearGradient from 'react-native-linear-gradient';
 import { StatCircle } from './StatCircle';
-
+import {
+  ContinueReadingSection,
+  LastReadQuran,
+  LastReadKitab,
+} from './ContinueReadingSection';
 import Text from '../TextWrapper';
 
 type Stats = {
@@ -20,9 +23,13 @@ type Stats = {
 
 type Props = {
   stats: Stats;
+  lastReadQuran: LastReadQuran;
+  lastReadKitab: LastReadKitab;
   onSignOut: () => void;
   replayKey: number;
   onStreakPress: () => void;
+  onResumeQuran: (page: number) => void;
+  onResumeKitab: (kitabId: string) => void;
 };
 
 const formatMinutes = (min: number): string => {
@@ -33,7 +40,16 @@ const formatMinutes = (min: number): string => {
 };
 
 export const ProfileSheetContent: React.FC<Props> = React.memo(
-  ({ stats, onSignOut, replayKey, onStreakPress }) => {
+  ({
+    stats,
+    lastReadQuran,
+    lastReadKitab,
+    onSignOut,
+    replayKey,
+    onStreakPress,
+    onResumeQuran,
+    onResumeKitab,
+  }) => {
     return (
       <View className="px-5 pt-7">
         <View className="flex-row" style={styles.statsRow}>
@@ -65,49 +81,12 @@ export const ProfileSheetContent: React.FC<Props> = React.memo(
         </View>
 
 
-        {/* ─── Continue reading ─── */}
-        <View className="mt-8">
-          <Text variant="semibold" style={styles.sectionTitle}>
-            Continue reading
-          </Text>
-
-          <TouchableOpacity activeOpacity={0.85} style={styles.readCard}>
-            <Image
-              source={require('../../../assets/images/icons/quran.webp')}
-              style={styles.readIcon}
-              resizeMode="contain"
-            />
-            <View style={[styles.flex, styles.readTextWrap]}>
-              <Text variant="semibold" style={styles.readTitle}>
-                Resume Qur'an
-              </Text>
-              <Text variant="regular" style={styles.readSubtitle}>
-                Pick up where you left off
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={18} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={[styles.readCard, styles.readCardSpaced]}
-          >
-            <Image
-              source={require('../../../assets/images/icons/kithab.webp')}
-              style={styles.readIcon}
-              resizeMode="contain"
-            />
-            <View style={[styles.flex, styles.readTextWrap]}>
-              <Text variant="semibold" style={styles.readTitle}>
-                Resume Kitab
-              </Text>
-              <Text variant="regular" style={styles.readSubtitle}>
-                Continue your book
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={18} color="#9CA3AF" />
-          </TouchableOpacity>
-        </View>
+        <ContinueReadingSection
+          lastReadQuran={lastReadQuran}
+          lastReadKitab={lastReadKitab}
+          onQuranPress={onResumeQuran}
+          onKitabPress={onResumeKitab}
+        />
 
         {/* ─── Khatam hero ─── */}
         <View className="mt-8">
@@ -273,42 +252,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-  },
-
-  // ─── Continue reading ───
-  readCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 26,
-    paddingVertical: 18,
-    paddingHorizontal: 18,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-    shadowColor: '#0e3611',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  readCardSpaced: {
-    marginTop: 12,
-  },
-  readIcon: {
-    width: 44,
-    height: 44,
-  },
-  readTextWrap: {
-    marginLeft: 16,
-  },
-  readTitle: {
-    color: '#111827',
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  readSubtitle: {
-    color: '#9CA3AF',
-    fontSize: 12,
   },
 
   // ─── Khatam hero ───

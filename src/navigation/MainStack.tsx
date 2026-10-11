@@ -58,7 +58,9 @@ const HIDE_TAB_SCREENS = [
   "Calender",
   "Qibla",
   "Quran",
+  "QuranReader",
   "Kitab",
+  "KitabReader",
   "Ilm",
   "OtpVerification"
 ];
