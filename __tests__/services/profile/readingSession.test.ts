@@ -23,6 +23,9 @@ import {
   getActiveSession,
   getHistory,
   getWeeklyMinutes,
+  getDailyMinutes,
+  getBestDayMinutes,
+  getAllTimeMinutes,
   clearAllReadingSessions,
 } from '../../../src/services/profile/readingSession';
 
@@ -268,5 +271,106 @@ describe('history cap', () => {
     // Most recent entry should be the last session started
     const mostRecent = hist[0];
     expect(mostRecent.type).toBe('quran');
+  });
+
+});
+
+// ─────────────────────────────────────────────────────────────
+describe('daily rollups', () => {
+  // Helper: force the clock to a specific local day at noon so the local
+  // date is unambiguous across timezones.
+  const setNoon = (y: number, m: number, d: number) => {
+    jest.setSystemTime(new Date(y, m - 1, d, 12, 0, 0));
+  };
+
+  // Helper: build a session by advancing time in chunks.
+  const logSession = (type: 'quran' | 'kitab', minutes: number) => {
+    startSession(type);
+    jest.advanceTimersByTime(minutes * 60_000);
+    endSession();
+  };
+
+  it('getDailyMinutes returns the requested number of days, oldest first', () => {
+    setNoon(2026, 10, 4);
+    const days = getDailyMinutes('quran', 7);
+    expect(days).toHaveLength(7);
+    expect(days[days.length - 1].date).toBe('2026-10-04'); // last entry = today
+    expect(days[0].date).toBe('2026-09-28'); // first entry = 6 days before
+  });
+
+  it('getDailyMinutes attributes a session to the day it started on', () => {
+    setNoon(2026, 10, 4);
+    logSession('quran', 12);
+
+    const days = getDailyMinutes('quran', 7);
+    const today = days.find((d) => d.date === '2026-10-04');
+    expect(today?.minutes).toBe(12);
+  });
+
+  it('getDailyMinutes sums multiple sessions on the same day', () => {
+    setNoon(2026, 10, 4);
+    logSession('quran', 5);
+    // Advance to next calendar day so second session hits a different key
+    setNoon(2026, 10, 4);
+    jest.advanceTimersByTime(5 * 60_000);
+    endSession();
+    logSession('quran', 7);
+
+    const days = getDailyMinutes('quran', 7);
+    const today = days.find((d) => d.date === '2026-10-04');
+    expect(today?.minutes).toBe(12);
+  });
+
+  it('getDailyMinutes filters by type', () => {
+    setNoon(2026, 10, 4);
+    logSession('quran', 10);
+    logSession('kitab', 20);
+
+    const quranDays = getDailyMinutes('quran', 7);
+    const kitabDays = getDailyMinutes('kitab', 7);
+
+    expect(quranDays.find((d) => d.date === '2026-10-04')?.minutes).toBe(10);
+    expect(kitabDays.find((d) => d.date === '2026-10-04')?.minutes).toBe(20);
+  });
+
+  it('getDailyMinutes ignores days outside the window', () => {
+    setNoon(2026, 9, 20);
+    logSession('quran', 30);
+
+    setNoon(2026, 10, 4);
+    const days = getDailyMinutes('quran', 7);
+    const total = days.reduce((sum, d) => sum + d.minutes, 0);
+    expect(total).toBe(0);
+  });
+
+  it('getBestDayMinutes returns the highest single-day total', () => {
+    setNoon(2026, 10, 1);
+    logSession('quran', 12);
+    setNoon(2026, 10, 2);
+    logSession('quran', 45);
+    setNoon(2026, 10, 3);
+    logSession('quran', 8);
+
+    expect(getBestDayMinutes('quran')).toBe(45);
+  });
+
+  it('getBestDayMinutes returns 0 with no history', () => {
+    expect(getBestDayMinutes('quran')).toBe(0);
+  });
+
+  it('getAllTimeMinutes sums every session of that type', () => {
+    setNoon(2026, 10, 1);
+    logSession('quran', 10);
+    setNoon(2026, 10, 2);
+    logSession('quran', 20);
+    setNoon(2026, 10, 3);
+    logSession('kitab', 30);
+
+    expect(getAllTimeMinutes('quran')).toBe(30);
+    expect(getAllTimeMinutes('kitab')).toBe(30);
+  });
+
+  it('getAllTimeMinutes returns 0 with no history', () => {
+    expect(getAllTimeMinutes('kitab')).toBe(0);
   });
 });

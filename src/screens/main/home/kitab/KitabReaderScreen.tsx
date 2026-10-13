@@ -30,6 +30,8 @@ import {
 } from '../../../../utils/storage';
 
 import dataset from '../../../../data/dataset.json';
+import { saveLastReadKitab } from '../../../../services/profile/recentReads';
+import { useReadingSession } from '../../../../hooks/useReadingSession';
 
 const fontCss = Platform.select({
   android: `
@@ -71,6 +73,7 @@ const THEME_OPTIONS = [
 export const KitabReaderScreen = () => {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
+  useReadingSession('kitab');
   const systemColorScheme = useColorScheme();
   const webViewRef = useRef<WebView<WebViewProps> | null>(null);
 
@@ -135,6 +138,7 @@ export const KitabReaderScreen = () => {
   useEffect(() => {
     setBookmarks(getKitabBookmarksForKitab(kitabId));
   }, [kitabId]);
+
 
   // Show a transient toast
   const showToast = useCallback((msg: string) => {
@@ -218,6 +222,17 @@ export const KitabReaderScreen = () => {
 
   const pageTitle = selectedKitab?.pageTitle || routeParams.title || 'Kitab Reader';
   const arabicTitle = selectedKitab?.arabicTitle || routeParams.arabicTitle || null;
+
+  // Persist this kitab as the "last read". Fires when kitabId + title
+  // resolve, and again on unmount so the time chip on Profile reflects
+  // when the user actually stopped reading, not when they began.
+  useEffect(() => {
+    if (!kitabId || !pageTitle) return;
+    saveLastReadKitab(String(kitabId), pageTitle);
+    return () => {
+      saveLastReadKitab(String(kitabId), pageTitle);
+    };
+  }, [kitabId, pageTitle]);
 
   const contentItems: any[] = useMemo(() => {
     if (!selectedKitab) return [];

@@ -99,22 +99,22 @@ describe('startKhatam', () => {
       return [201, { data: mockKhatam }];
     });
 
-    const out = await startKhatam({ targetJuz: 30, targetDays: 30 });
-
-    expect(seenBody).toEqual({ targetJuz: 30, targetDays: 30 });
+    const out = await startKhatam({ targetDays: 30 });
+    expect(seenBody).toEqual({ targetDays: 30 });
     expect(out).toEqual(mockKhatam);
   });
 
-  it('accepts targetJuz: 60 and targetDays: 90', async () => {
+  it('accepts a custom targetDays (e.g. 45)', async () => {
     let seenBody: unknown;
     mock.onPost('/api/khatam/start').reply((cfg) => {
       seenBody = JSON.parse(cfg.data);
-      return [201, { data: { ...mockKhatam, targetJuz: 60, targetDays: 90 } }];
+      return [201, { data: { ...mockKhatam, targetDays: 45 } }];
     });
 
-    await startKhatam({ targetJuz: 60, targetDays: 90 });
+    const out = await startKhatam({ targetDays: 45 });
 
-    expect(seenBody).toEqual({ targetJuz: 60, targetDays: 90 });
+    expect(seenBody).toEqual({ targetDays: 45 });
+    expect(out.targetDays).toBe(45);
   });
 
   it('propagates KHATAM_ALREADY_ACTIVE (409)', async () => {
@@ -124,7 +124,7 @@ describe('startKhatam', () => {
     });
 
     await expect(
-      startKhatam({ targetJuz: 30, targetDays: 30 }),
+      startKhatam({ targetDays: 30 }),
     ).rejects.toMatchObject({
       code: 'KHATAM_ALREADY_ACTIVE',
       status: 409,
@@ -132,7 +132,7 @@ describe('startKhatam', () => {
   });
 
   it('propagates VALIDATION_ERROR with issues', async () => {
-    const issues = [{ path: 'targetJuz', message: 'Must be 30, 60 or 90' }];
+    const issues = [{ path: 'targetDays', message: 'Must be between 1 and 3650' }];
     mock.onPost('/api/khatam/start').reply(400, {
       error: 'Validation failed',
       code: 'VALIDATION_ERROR',
@@ -140,7 +140,7 @@ describe('startKhatam', () => {
     });
 
     try {
-      await startKhatam({ targetJuz: 30, targetDays: 30 });
+      await startKhatam({ targetDays: 30 });
       throw new Error('should have thrown');
     } catch (e) {
       expect(e).toBeInstanceOf(ApiError);

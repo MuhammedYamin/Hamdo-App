@@ -31,12 +31,14 @@ export type HomeStackParamList = {
 export type ProfileStackParamList = {
   ProfileMain: undefined;
   Settings: undefined;
-  EditProfile: { userId: string };
+  EditProfile: undefined;
   About: undefined;
   Terms: undefined;
   Privacy: undefined;
   OtpVerification: undefined
   QuranReader: { mode: 'surah' | 'juz' | 'page'; targetId: number };
+  KitabReader: { kitabId: string; title?: string };
+  Khatam: undefined;
 };
 
 export type EmadrasaStackParamList = {

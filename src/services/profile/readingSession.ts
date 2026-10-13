@@ -3,29 +3,6 @@ import { storage } from '../../utils/storage';
 /**
  * Reading-session tracking.
  *
- * Reader screens call startSession(type) on mount and endSession() on
- * unmount. Between those, the service tracks wall-clock elapsed time and
- * appends a CompletedSession to a capped history log on close.
- *
- * Sessions are DISCARDED (not recorded) when:
- *   - shorter than MIN_SESSION_MS  (accidental taps)
- *   - longer than MAX_SESSION_MS   (app left open / force-kill)
- *
- * Only one session is tracked at a time. If startSession is called while
- * an active session already exists, the previous one is discarded
- * silently — assumed to be a stale in-flight session from a crashed
- * process. We never fabricate a duration.
- *
- * Stats use a ROLLING 7-day window: entries with
- * `startedAt >= now - 7 * 24h`. Deterministic, timezone-free, matches
- * "the past 7 days" intuition. No calendar-week semantics.
- *
- * NOTE (wiring, not part of this file): reader screens should also close
- * the session on AppState 'background' — otherwise a mid-reading app
- * kill by the OS can leave a stale active session which the next
- * startSession discards, silently losing real reading time. That
- * AppState logic lives in the useReadingSession hook (Step 3).
- *
  * Cleared on sign-out — see AuthContext.
  */
 
@@ -162,6 +139,65 @@ export const getWeeklyMinutes = (
   const cutoff = now - WEEK_MS;
   const total = readHistory()
     .filter((s) => s.type === type && s.startedAt >= cutoff)
+    .reduce((sum, s) => sum + s.durationMs, 0);
+  return Math.floor(total / 60_000);
+};
+
+// Daily rollup — powers the reading-time modal
+
+const toLocalDateKey = (ms: number): string => {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+/**
+ * Minutes read per local calendar day for the last `days` days.
+ */
+export const getDailyMinutes = (
+  type: ReadingSessionType,
+  days: number = 7,
+  now: number = Date.now(),
+): { date: string; minutes: number }[] => {
+  const today = new Date(now);
+  const out: { date: string; minutes: number }[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    out.push({ date: toLocalDateKey(d.getTime()), minutes: 0 });
+  }
+
+  const byDate = new Map(out.map((d) => [d.date, d]));
+  readHistory().forEach((s) => {
+    if (s.type !== type) return;
+    const bucket = byDate.get(toLocalDateKey(s.startedAt));
+    if (bucket) bucket.minutes += Math.floor(s.durationMs / 60_000);
+  });
+
+  return out;
+};
+
+/** Highest minute total across all calendar days, for the given reader. */
+export const getBestDayMinutes = (type: ReadingSessionType): number => {
+  const map = new Map<string, number>();
+  readHistory().forEach((s) => {
+    if (s.type !== type) return;
+    const key = toLocalDateKey(s.startedAt);
+    map.set(key, (map.get(key) ?? 0) + Math.floor(s.durationMs / 60_000));
+  });
+  let best = 0;
+  map.forEach((v) => {
+    if (v > best) best = v;
+  });
+  return best;
+};
+
+/** Total minutes logged for the given reader, across all history. */
+export const getAllTimeMinutes = (type: ReadingSessionType): number => {
+  const total = readHistory()
+    .filter((s) => s.type === type)
     .reduce((sum, s) => sum + s.durationMs, 0);
   return Math.floor(total / 60_000);
 };

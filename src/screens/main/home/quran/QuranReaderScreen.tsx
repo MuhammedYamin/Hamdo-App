@@ -26,6 +26,8 @@ import { getSurahInfoByPage } from '../../../../services/surahPageMapping';
 import { AyahAudioPlayerModal } from '../../../../components/AyahAudioPlayerModal';
 import { SystemBars } from 'react-native-edge-to-edge';
 import { saveLastReadQuran } from '../../../../services/profile/recentReads';
+import { useReadingSession } from '../../../../hooks/useReadingSession';
+import { useKhatam } from '../../../../hooks/useKhatam';
 
 // Constants and configuration
   const fontCss = Platform.select({
@@ -707,6 +709,7 @@ const EMPTY_VERSES: ReaderAyah[] = [];
 export default function QuranReaderScreen({ route, navigation }: ReaderRouteParams) {
   const systemColorScheme = useColorScheme();
   const insets = useSafeAreaInsets();
+  useReadingSession('quran');
   const uiOpacity = useRef(new Animated.Value(1)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const pagerRef = useRef<PagerView>(null);
@@ -1008,6 +1011,41 @@ export default function QuranReaderScreen({ route, navigation }: ReaderRoutePara
       setIsSaved(isBookmarked(bookmarkId));
     }
   }, [currentPageNum]);
+
+
+  const { activeKhatam, updateProgress } = useKhatam();
+  const mutateProgress = updateProgress.mutate;      // stable
+
+  const lastSyncedPageRef = useRef<number | null>(null);
+  const latestPageRef = useRef(currentPageNum);
+  const activeKhatamRef = useRef(activeKhatam);
+  latestPageRef.current = currentPageNum;
+  activeKhatamRef.current = activeKhatam;
+
+  // Debounced save while reading
+  useEffect(() => {
+    if (!activeKhatam) return;
+    if (currentPageNum <= (activeKhatam.lastPage ?? 0)) return;
+    if (lastSyncedPageRef.current === currentPageNum) return;
+
+    const timer = setTimeout(() => {
+      lastSyncedPageRef.current = currentPageNum;
+      mutateProgress({ lastPage: currentPageNum });
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [currentPageNum, activeKhatam, mutateProgress]);
+
+  // Flush on unmount (swipe fast → back button)
+  useEffect(() => {
+    return () => {
+      const page = latestPageRef.current;
+      const k = activeKhatamRef.current;
+      if (!k || k.lastPage === page || lastSyncedPageRef.current === page) return;
+      lastSyncedPageRef.current = page;
+      mutateProgress({ lastPage: page });
+    };
+  }, [mutateProgress]);
 
     const activeWindowSlots = useMemo(() => {
       if (currentPageNum === 1) {

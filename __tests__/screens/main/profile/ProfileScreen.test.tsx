@@ -1,5 +1,22 @@
+jest.mock('react-native-config', () => ({
+  BASE_URL: 'http://test.local',
+  TURNSTILE_SITE_KEY: 'test-site-key',
+}));
+
 jest.mock('../../../../src/hooks/useAuth', () => ({
   useAuth: jest.fn(),
+}));
+
+jest.mock('../../../../src/hooks/useKhatam', () => ({
+  useKhatam: () => ({
+    activeKhatam: null,
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(),
+    start: { mutate: jest.fn(), isPending: false },
+    updateProgress: { mutate: jest.fn(), isPending: false },
+    complete: { mutate: jest.fn(), isPending: false },
+  }),
 }));
 
 const mockNavigate = jest.fn();

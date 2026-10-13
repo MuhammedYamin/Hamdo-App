@@ -62,7 +62,8 @@ const HIDE_TAB_SCREENS = [
   "Kitab",
   "KitabReader",
   "Ilm",
-  "OtpVerification"
+  "OtpVerification",
+  "Khatam"
 ];
 
 function TabButton({ route, focused, navigation }: any) {

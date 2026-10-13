@@ -7,8 +7,6 @@ import {
   Alert,
   Dimensions,
   StyleSheet,
-  Modal,
-  Pressable
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -31,9 +29,15 @@ import { ProfileStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../types/api.types';
 import { authErrorMessage } from '../../../utils/authErrors';
 import { getStreak } from '../../../services/profile/streak';
-import { getWeeklyMinutes } from '../../../services/profile/readingSession';
+import {
+  getWeeklyMinutes,
+  getDailyMinutes,
+  getBestDayMinutes,
+  getAllTimeMinutes,
+} from '../../../services/profile/readingSession';
 import { ProfileSheetContent } from '../../../components/profile/ProfileSheetContent';
 import { StreakDetailModal } from '../../../components/profile/StreakDetailModal';
+import { ReadingTimeDetailModal } from '../../../components/profile/ReadingTimeDetailModal';
 import { getActiveDates } from '../../../services/profile/streak';
 import {
   getLastReadQuran,
@@ -43,6 +47,7 @@ import type {
   LastReadQuran,
   LastReadKitab,
 } from '../../../components/profile/ContinueReadingSection';
+import { useKhatam } from '../../../hooks/useKhatam';
 
 type Nav = NativeStackNavigationProp<ProfileStackParamList, 'ProfileMain'>;
 
@@ -74,13 +79,21 @@ const GRADIENT_HEIGHT_BASE = 450;
 const ProfileScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { user, isEmailVerified, resendVerificationOtp, refreshUser, signOut } =
+    const khatam = useKhatam();
+  const { user, isEmailVerified, resendVerificationOtp, refreshUser } =
     useAuth();
 
+  const [isQuranModalVisible, setIsQuranModalVisible] = useState(false);
+  const [isKitabModalVisible, setIsKitabModalVisible] = useState(false);
+  const [quranDaily, setQuranDaily] = useState(() => getDailyMinutes('quran'));
+  const [kitabDaily, setKitabDaily] = useState(() => getDailyMinutes('kitab'));
+  const [quranBest, setQuranBest] = useState(() => getBestDayMinutes('quran'));
+  const [kitabBest, setKitabBest] = useState(() => getBestDayMinutes('kitab'));
+  const [quranAll, setQuranAll] = useState(() => getAllTimeMinutes('quran'));
+  const [kitabAll, setKitabAll] = useState(() => getAllTimeMinutes('kitab'));
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [nameBlockWidth, setNameBlockWidth] = useState(DEFAULT_NAME_BLOCK_WIDTH);
   const [nameBlockHeight, setNameBlockHeight] = useState(40);
-  const [isSignOutVisible, setIsSignOutVisible] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
   const [isStreakModalVisible, setIsStreakModalVisible] = useState(false);
   const [activeDates, setActiveDates] = useState<string[]>(() => getActiveDates());
@@ -91,14 +104,12 @@ const ProfileScreen = () => {
     () => getLastReadKitab(),
   );
 
-  const handleSignOutPress = useCallback(() => {
-    setIsSignOutVisible(true);
-  }, []);
+  const handleKhatamPress = useCallback(() => {
+    navigation.navigate('Khatam');
+  }, [navigation]);
 
-  const handleConfirmSignOut = useCallback(async () => {
-    setIsSignOutVisible(false);
-    await signOut();
-  }, [signOut]);
+
+
 
 
   const [stats, setStats] = useState(() => {
@@ -132,6 +143,12 @@ const ProfileScreen = () => {
       setActiveDates(getActiveDates());
       setLastReadQuran(getLastReadQuran());
       setLastReadKitab(getLastReadKitab());
+      setQuranDaily(getDailyMinutes('quran'));
+      setKitabDaily(getDailyMinutes('kitab'));
+      setQuranBest(getBestDayMinutes('quran'));
+      setKitabBest(getBestDayMinutes('kitab'));
+      setQuranAll(getAllTimeMinutes('quran'));
+      setKitabAll(getAllTimeMinutes('kitab'));
 
       // Trigger ring replay on every visit
       setFocusKey((k) => k + 1);
@@ -286,6 +303,20 @@ const ProfileScreen = () => {
     setIsStreakModalVisible(true);
   }, []);
 
+  const handleQuranPress = useCallback(() => {
+    setQuranDaily(getDailyMinutes('quran'));
+    setQuranBest(getBestDayMinutes('quran'));
+    setQuranAll(getAllTimeMinutes('quran'));
+    setIsQuranModalVisible(true);
+  }, []);
+
+  const handleKitabPress = useCallback(() => {
+    setKitabDaily(getDailyMinutes('kitab'));
+    setKitabBest(getBestDayMinutes('kitab'));
+    setKitabAll(getAllTimeMinutes('kitab'));
+    setIsKitabModalVisible(true);
+  }, []);
+
   const handleResumeQuran = useCallback(
     (page: number) => {
       navigation.navigate('QuranReader', {
@@ -297,13 +328,20 @@ const ProfileScreen = () => {
   );
 
   const handleResumeKitab = useCallback(
-    (_kitabId: string) => {
-      // Kitab detail/reader wiring ships in Stage 4. Once KitabReaderScreen
-      // accepts a `kitabId` param, we'll push it inside ProfileStack the
-      // same way — for now this jumps to Kitab home in the Home tab.
-      navigation.getParent()?.navigate('Home', { screen: 'Kitab' });
+    (kitabId: string) => {
+      // Empty state: user taps "Start reading Kitab" with no resume target.
+      // Send them to Kitab home inside the Home tab.
+      if (!kitabId) {
+        navigation.getParent()?.navigate('Home', { screen: 'Kitab' });
+        return;
+      }
+
+      // Resume state: push the reader into the Profile stack so back
+      // returns to Profile, matching the Quran resume flow.
+      const title = lastReadKitab?.kitabTitle;
+      navigation.navigate('KitabReader', { kitabId, title });
     },
-    [navigation],
+    [navigation, lastReadKitab],
   );
 
   const showVerifyBanner = !isEmailVerified;
@@ -367,11 +405,14 @@ const ProfileScreen = () => {
             stats={stats}
             lastReadQuran={lastReadQuran}
             lastReadKitab={lastReadKitab}
-            onSignOut={handleSignOutPress}
             replayKey={focusKey}
             onStreakPress={handleStreakPress}
             onResumeQuran={handleResumeQuran}
             onResumeKitab={handleResumeKitab}
+            onQuranPress={handleQuranPress}
+            onKitabPress={handleKitabPress}
+            activeKhatam={khatam.activeKhatam}
+            onKhatamPress={handleKhatamPress}
           />
         </View>
       </Animated.ScrollView>
@@ -456,76 +497,31 @@ const ProfileScreen = () => {
         </Animated.View>
       </Animated.View>
 
-      <Modal
-             animationType="fade"
-             transparent
-             visible={isSignOutVisible}
-             onRequestClose={() => setIsSignOutVisible(false)}
-             statusBarTranslucent
-             navigationBarTranslucent
-           >
-             <StatusBar
-               barStyle="light-content"
-               backgroundColor="transparent"
-               translucent
-             />
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setIsSignOutVisible(false)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={styles.modalCard}
-          >
-            {/* Warning icon */}
-            <View style={styles.modalIconWrap}>
-              <Feather name="log-out" size={22} color="#DC2626" />
-            </View>
-
-            <Text variant="semibold" style={styles.modalTitle}>
-              Sign out?
-            </Text>
-            <Text variant="regular" style={styles.modalSubtitle}>
-              You'll need to sign back in to continue.
-            </Text>
-
-            {/* Two buttons side by side, split by a thin divider (iOS alert style) */}
-            <View style={styles.modalButtonRow}>
-              <TouchableOpacity
-                testID="signout-cancel"
-                onPress={() => setIsSignOutVisible(false)}
-                activeOpacity={0.6}
-                style={styles.modalButtonLeft}
-              >
-                <Text variant="regular" style={styles.modalCancelText}>
-                  Cancel
-                </Text>
-              </TouchableOpacity>
-
-              <View style={styles.modalButtonDivider} />
-
-              <TouchableOpacity
-                testID="signout-confirm"
-                onPress={handleConfirmSignOut}
-                activeOpacity={0.6}
-                style={styles.modalButtonRight}
-              >
-
-                <Text variant="semibold" style={styles.modalSignOutText}>
-                  Sign out
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
       <StreakDetailModal
         visible={isStreakModalVisible}
         onClose={() => setIsStreakModalVisible(false)}
         current={stats.streak}
         longest={stats.streakLongest}
         activeDates={activeDates}
+      />
+      <ReadingTimeDetailModal
+        visible={isQuranModalVisible}
+        onClose={() => setIsQuranModalVisible(false)}
+        type="quran"
+        weeklyMinutes={stats.quranMinutes}
+        dailyMinutes={quranDaily}
+        bestDayMinutes={quranBest}
+        allTimeMinutes={quranAll}
+      />
+
+      <ReadingTimeDetailModal
+        visible={isKitabModalVisible}
+        onClose={() => setIsKitabModalVisible(false)}
+        type="kitab"
+        weeklyMinutes={stats.kitabMinutes}
+        dailyMinutes={kitabDaily}
+        bestDayMinutes={kitabBest}
+        allTimeMinutes={kitabAll}
       />
     </View>
   );
@@ -626,83 +622,6 @@ const styles = StyleSheet.create({
   quickLinkRow: { gap: 12 },
   quickLinkTile: { width: '48%', height: 100 },
   signOutPlaceholder: { width: 160, height: 48 },
-
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 320,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingTop: 24,
-    paddingHorizontal: 20,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 10,
-  },
-  modalIconWrap: {
-    alignSelf: 'center',
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FEF2F2',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  modalTitle: {
-    color: '#111827',
-    fontSize: 17,
-    textAlign: 'center',
-    letterSpacing: -0.2,
-    marginBottom: 6,
-  },
-  modalSubtitle: {
-    color: '#6B7280',
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
-    marginBottom: 22,
-  },
-  modalButtonRow: {
-    flexDirection: 'row',
-    height: 52,
-    marginHorizontal: -20,
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
-  },
-  modalButtonLeft: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalButtonRight: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  modalButtonDivider: {
-    width: 1,
-    backgroundColor: '#F3F4F6',
-  },
-  modalCancelText: {
-    color: '#6B7280',
-    fontSize: 15,
-  },
-  modalSignOutText: {
-    color: '#DC2626',
-    fontSize: 15,
-    marginLeft: 6,
-  },
 });
 
 export default ProfileScreen;
