@@ -22,7 +22,6 @@ import Animated, {
   Extrapolate,
 } from 'react-native-reanimated';
 
-import Text from '../../../components/TextWrapper';
 import { useAuth } from '../../../hooks/useAuth';
 import { ProfileBanner } from '../../../components/profile/ProfileBanner';
 import { ProfileStackParamList } from '../../../navigation/types';

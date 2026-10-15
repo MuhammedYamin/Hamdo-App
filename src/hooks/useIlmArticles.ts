@@ -14,9 +14,8 @@ export const useIlmArticles = (opts: Options = {}) => {
 
   const query = useQuery<PaginatedArticles, Error>({
     queryKey: ['ilm', 'articles', { page, limit, category }],
-    queryFn: ({ signal }) =>
-      getIlmArticles({ page, limit, category }, signal),
-    staleTime: 1000 * 60 * 5, // 5 minutes
+    queryFn: ({ signal }) => getIlmArticles({ page, limit, category }, signal),
+    staleTime: 1000 * 60 * 5,
     enabled,
   });
 

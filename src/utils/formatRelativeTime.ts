@@ -80,3 +80,16 @@ export const formatRelativeTimeShort = (
   if (diff < YEAR) return `${Math.floor(diff / MONTH)}mo`;
   return `${Math.floor(diff / YEAR)}y`;
 };
+
+/**
+ * Absolute calendar date, dd/mm/yyyy.
+ * Used where a relative timestamp is less useful (article publish dates,
+ * receipts, anything the user might want to reference by date).
+ */
+export const formatDateDMY = (ms: number): string => {
+  const d = new Date(ms);
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+};

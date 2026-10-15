@@ -8,7 +8,6 @@ import {
   StyleSheet,
   StatusBar,
 } from 'react-native';
-import Feather from 'react-native-vector-icons/Feather';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
