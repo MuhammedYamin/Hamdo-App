@@ -41,9 +41,24 @@ export type ProfileStackParamList = {
   Khatam: undefined;
 };
 
+export type QaStackParamList = {
+  QaHome: undefined;
+  QaAsk: undefined;
+  QaQuestionDetail: { id: string };
+  QaMyQuestions: undefined;
+  // Scholar-only, added later:
+  // QaScholarQueue: undefined;
+  // QaAnswerComposer: { questionId: string };
+  // QaMyAnswers: undefined;
+  // Private chat, added later:
+  // QaChatList: undefined;
+  // QaChat: { scholarId: string; threadId?: string };
+};
+
 export type EmadrasaStackParamList = {
-    EmadrasaMain: undefined;
-}
+  EmadrasaMain: undefined;
+  Qa: undefined;
+};
 
 export type QuranStackParamList = {
   QuranHome: undefined;

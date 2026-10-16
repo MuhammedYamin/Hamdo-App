@@ -12,11 +12,11 @@ import { BlurView } from "@react-native-community/blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getFocusedRouteNameFromRoute } from "@react-navigation/native";
 
-import EmadrasaScreen from "../screens/main/emadrasa/EmadrasaScreen";
 import ShopScreen from "../screens/main/shop/ShopScreen";
 import HomeStack from "./HomeStack";
 import ProfileStack from "./ProfileStack";
 import Text from "../components/TextWrapper";
+import EmadrasaStack from "./EmadrasaStack";
 
 const icons: Record<string, any> = {
   Home: require("../../assets/images/icons/home.webp"),
@@ -63,7 +63,8 @@ const HIDE_TAB_SCREENS = [
   "KitabReader",
   "Ilm",
   "OtpVerification",
-  "Khatam"
+  "Khatam",
+  "Qa"
 ];
 
 function TabButton({ route, focused, navigation }: any) {
@@ -193,7 +194,7 @@ const renderTabBar = (props: any) => {
 // Screen options
 const screenOptions = ({ route }: any) => {
   const routeName = getFocusedRouteNameFromRoute(route);
-  const mainScreens = ["HomeMain", "eMadrasaMain", "ShopMain", "ProfileMain"];
+  const mainScreens = ["HomeMain", "EmadrasaMain", "ShopMain", "ProfileMain"];
   const isOnMainTab = !routeName || mainScreens.includes(routeName);
   return {
     swipeEnabled: isOnMainTab,
@@ -209,7 +210,7 @@ export default function MainStack() {
       tabBar={renderTabBar}
     >
       <Tab.Screen name="Home" component={HomeStack} />
-      <Tab.Screen name="eMadrasa" component={EmadrasaScreen} />
+      <Tab.Screen name="eMadrasa" component={EmadrasaStack} />
       <Tab.Screen name="Shop" component={ShopScreen} />
       <Tab.Screen name="Profile" component={ProfileStack} />
     </Tab.Navigator>

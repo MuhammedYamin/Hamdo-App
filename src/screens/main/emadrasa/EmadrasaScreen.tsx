@@ -3,6 +3,11 @@ import { View, TouchableOpacity, Image, ScrollView, Dimensions, Animated, ImageB
 import Text from '../../../components/TextWrapper';
 import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { EmadrasaStackParamList } from '../../../navigation/types';
+
+type Nav = NativeStackNavigationProp<EmadrasaStackParamList, 'EmadrasaMain'>;
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const scale = (size: number): number => (SCREEN_WIDTH / 375) * size;
@@ -24,6 +29,7 @@ const ASSETS = {
 const EmadrasaContent = () => {
 
   // header text animation
+  const navigation = useNavigation<Nav>();
  const fadeAnim = useRef(new Animated.Value(1)).current;
   const [showEnglish, setShowEnglish] = useState(true);
   const { top } = useSafeAreaInsets();
@@ -151,21 +157,14 @@ const EmadrasaContent = () => {
 
             </View>
 
-            {/* Overlapping Action Buttons */}
             <View className="flex-row items-center -mt-9 px-2">
               <TouchableOpacity
                 activeOpacity={0.9}
                 className="bg-white border border-[#3E2723] rounded-[30px] py-4 px-2 shadow-xl flex-[2] items-center justify-center mr-3"
+                onPress={() => navigation.navigate('Qa')}
               >
-                <Text variant='semibold' style={{ fontSize: scale(13) }} className="text-[#2E7D32]">Connect with Scholar</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.9}
-                className="bg-white border border-[#3E2723] rounded-[30px] py-4 px-2 shadow-xl flex-[1.2] items-center justify-center"
-              >
-                <Text style={{ fontSize: scale(10) }} className="text-gray-500 text-center">
-                  Scholar's <Text variant='semibold' style={{ fontSize: scale(13) }} className="text-[#2E7D32]">Login</Text>
+                <Text variant='semibold' style={{ fontSize: scale(13) }} className="text-[#2E7D32]">
+                  Ask a question.
                 </Text>
               </TouchableOpacity>
             </View>
