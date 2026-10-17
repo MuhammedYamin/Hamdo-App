@@ -44,15 +44,8 @@ export type ProfileStackParamList = {
 export type QaStackParamList = {
   QaHome: undefined;
   QaAsk: undefined;
-  QaQuestionDetail: { id: string };
-  QaMyQuestions: undefined;
-  // Scholar-only, added later:
-  // QaScholarQueue: undefined;
-  // QaAnswerComposer: { questionId: string };
-  // QaMyAnswers: undefined;
-  // Private chat, added later:
-  // QaChatList: undefined;
-  // QaChat: { scholarId: string; threadId?: string };
+  QaQuestionDetail: { id: string; claimedByMe?: boolean };
+  QaAnswerComposer: { questionId: string; claimedByMe?: boolean }; // <-- Add claimedByMe here
 };
 
 export type EmadrasaStackParamList = {

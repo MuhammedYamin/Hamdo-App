@@ -78,7 +78,7 @@ export const QaReportDialog = ({
     }
   }, [visible, backdrop, opacity, scale]);
 
-  const cardStyle = useAnimatedStyle(() => ({
+ const cardStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
     transform: [{ scale: scale.value }],
   }));

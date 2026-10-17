@@ -55,6 +55,7 @@ const detail: QaQuestionDetail = {
   ...summary,
   status: 'ANSWERED',
   closedAt: null,
+  claimedAt: null,
 };
 
 const mineResponse: QaMyQuestionsResponse = {

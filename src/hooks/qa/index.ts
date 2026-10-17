@@ -10,3 +10,4 @@ export {
   useDeleteQuestion,
   useReportContent,
 } from './useQaMutations';
+export { useQaScholarQueue, useClaimQuestion, useAnswerQuestion } from './useQaScholar';

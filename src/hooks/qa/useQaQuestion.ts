@@ -3,23 +3,22 @@ import { getQaQuestion } from '../../api/qa';
 import type { QaQuestionDetail } from '../../types/qa.types';
 import { qaKeys } from './keys';
 
-interface Options {
-  enabled?: boolean;
-}
-
-/**
- * Single question detail. Unanswered questions are only visible to the
- * asker; everyone else gets QUESTION_NOT_FOUND (404) — surfaced as an
- * error the screen can render as "not found".
- */
-export const useQaQuestion = (id: string, opts: Options = {}) => {
+export const useQaQuestion = (id: string, opts: { enabled?: boolean } = {}) => {
   const { enabled = true } = opts;
 
   const query = useQuery<QaQuestionDetail, Error>({
     queryKey: qaKeys.question(id),
     queryFn: () => getQaQuestion(id),
-    staleTime: 1000 * 60 * 1,
+    staleTime: 1000 * 15,
     enabled: enabled && !!id,
+    // Poll every 10 seconds if waiting or claimed
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data && (data.status === 'OPEN' || data.status === 'CLAIMED')) {
+        return 10000;
+      }
+      return false; // Stop polling once ANSWERED or CLOSED
+    },
   });
 
   return {

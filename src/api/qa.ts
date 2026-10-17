@@ -182,6 +182,13 @@ export const reportQaContent = async (
   return res.data;
 };
 
+export const releaseQaClaim = async (id: string): Promise<{ released: boolean }> => {
+  const res = await client.delete<{ released: boolean }>(
+    `/api/qa/questions/${encodeURIComponent(id)}/claim`
+  );
+  return res.data;
+};
+
 // ─────────────────────────────────────────────
 // Namespace export
 // ─────────────────────────────────────────────
@@ -199,4 +206,5 @@ export const qaApi = {
   heartbeatQaClaim,
   answerQaQuestion,
   reportQaContent,
+  releaseQaClaim,
 } as const;

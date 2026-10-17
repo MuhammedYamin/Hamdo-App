@@ -50,6 +50,7 @@ const mockDetail: QaQuestionDetail = {
   ...mockSummary,
   status: 'ANSWERED',
   closedAt: null,
+  claimedAt: null,
 };
 
 const pagination = {

@@ -2,11 +2,11 @@ import React, { useCallback, useMemo, useState, useEffect } from "react";
 import {
   ActivityIndicator,
   Dimensions,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   TextInput,
   TouchableOpacity,
+  KeyboardAvoidingView,
   Keyboard,
   View,
 } from "react-native";
@@ -39,26 +39,7 @@ const QaAskScreen = () => {
   const [body, setBody] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [alert, setAlert] = useState<QaAlertConfig | null>(null);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-  useEffect(() => {
-    const showEvent =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-
-    const showSub = Keyboard.addListener(showEvent, (e) =>
-      setKeyboardHeight(e.endCoordinates.height),
-    );
-    const hideSub = Keyboard.addListener(hideEvent, () =>
-      setKeyboardHeight(0),
-    );
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   const askMutation = useAskQuestion();
 
@@ -69,6 +50,7 @@ const QaAskScreen = () => {
     meetsLength && moderation.ok && !isSubmitting;
 
   const handleBack = useCallback(() => {
+    Keyboard.dismiss();
     if (trimmed.length > 0) {
       setAlert({
         icon: "edit-3",
@@ -217,8 +199,9 @@ const QaAskScreen = () => {
           <View style={{ width: 42 }} />
         </View>
 
-        <View
+        <KeyboardAvoidingView
           style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View
             style={{
@@ -227,7 +210,6 @@ const QaAskScreen = () => {
               borderTopLeftRadius: 40,
               borderTopRightRadius: 40,
               overflow: "hidden",
-              paddingBottom: keyboardHeight,
             }}
           >
             <ScrollView
@@ -422,7 +404,7 @@ const QaAskScreen = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
 
       <QaAlert config={alert} onClose={() => setAlert(null)} />

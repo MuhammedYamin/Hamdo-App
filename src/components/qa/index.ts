@@ -8,4 +8,6 @@ export { QaEmptyState } from "./QaEmptyState";
 export { QaLoadingState } from "./QaLoadingState";
 export { QaReportDialog } from "./QaReportDialog";
 export { QaAlert } from "./QaAlert";
+export { QaQueueCard } from "./QaQueueCard";
+export { QaTypingIndicator } from "./QaTypingIndicator";
 export type { QaAlertConfig } from "./QaAlert";

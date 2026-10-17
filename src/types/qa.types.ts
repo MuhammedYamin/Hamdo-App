@@ -47,10 +47,11 @@ export type QaQuestionSummary = {
   isOwnQuestion: boolean;
 };
 
-/** Single question view — adds status + closedAt. */
+/** Single question view — adds status + closedAt + claimedAt. */
 export type QaQuestionDetail = QaQuestionSummary & {
   status: QaStatus;
   closedAt: string | null;
+  claimedAt: string | null; // <-- Add this line
 };
 
 /** Row shape for GET /api/qa/my-questions. */

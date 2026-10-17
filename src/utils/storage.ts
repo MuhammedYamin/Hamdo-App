@@ -72,6 +72,7 @@ const KEYS = {
   KITAB_FONT_SIZE: 'kitab_font_size',
   NOTIFICATION_SETTINGS: 'prayer_notification_settings_v1',
   KITAB_BOOKMARKS: 'kitab_bookmarks_v1',
+  QA_DRAFTS: 'qa_drafts_v1',
 };
 
 //  Type-Safe Parameter Enums
@@ -490,4 +491,41 @@ export const removeKitabBookmarkById = (id: string): KitabBookmark[] => {
   const next = getKitabBookmarks().filter((b) => b.id !== id);
   saveKitabBookmarks(next);
   return next;
+};
+
+// --- Qa (Ask Moulana) Drafts ---
+
+export const getQaDraft = (questionId: string): string | undefined => {
+  const json = storage.getString(KEYS.QA_DRAFTS);
+  if (!json) return undefined;
+  try {
+    const drafts = JSON.parse(json);
+    return drafts[questionId];
+  } catch {
+    return undefined;
+  }
+};
+
+export const saveQaDraft = (questionId: string, text: string) => {
+  const json = storage.getString(KEYS.QA_DRAFTS);
+  let drafts: Record<string, string> = {};
+  if (json) {
+    try {
+      drafts = JSON.parse(json);
+    } catch {
+      drafts = {};
+    }
+  }
+
+  if (text.trim().length > 0) {
+    drafts[questionId] = text;
+  } else {
+    delete drafts[questionId];
+  }
+
+  storage.set(KEYS.QA_DRAFTS, JSON.stringify(drafts));
+};
+
+export const clearQaDraft = (questionId: string) => {
+  saveQaDraft(questionId, "");
 };

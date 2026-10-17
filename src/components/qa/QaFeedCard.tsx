@@ -4,7 +4,7 @@ import Icon from "react-native-vector-icons/Feather";
 import ReactNativeHapticFeedback from "react-native-haptic-feedback";
 import Text from "../TextWrapper";
 import type { QaQuestionSummary } from "../../types/qa.types";
-import { formatRelativeTimeShort } from "../../utils/formatRelativeTime";
+import { formatDateDMY } from "../../utils/formatRelativeTime"; // <-- Use exact date
 import { QaAliasChip } from "./QaAliasChip";
 
 interface Props {
@@ -12,112 +12,88 @@ interface Props {
   onPress: () => void;
 }
 
-/**
- * Feed card — used in the public answered-questions feed and in search
- * results. Only answered questions appear here, so `answer` is always
- * present.
- */
 export const QaFeedCard = ({ question, onPress }: Props) => {
   const scholar = question.answer?.scholar;
-  const answeredTs = question.answeredAt
-    ? new Date(question.answeredAt).getTime()
-    : null;
-
-  const handlePress = () => {
-    ReactNativeHapticFeedback.trigger("impactLight");
-    onPress();
-  };
+  const answeredTs = question.answeredAt ? new Date(question.answeredAt).getTime() : null;
 
   return (
     <TouchableOpacity
-      onPress={handlePress}
+      onPress={() => {
+        ReactNativeHapticFeedback.trigger("impactLight");
+        onPress();
+      }}
       activeOpacity={0.85}
       style={{
         backgroundColor: "#FFFFFF",
-        borderRadius: 18,
-        padding: 16,
+        borderRadius: 24,
+        padding: 18,
         borderWidth: 1,
-        borderColor: "#EEF2EE",
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 2,
+        borderColor: "#F1F5F9",
+        shadowColor: "#047857",
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.06,
+        shadowRadius: 16,
+        elevation: 3,
       }}
     >
-      {/* Top row: alias · answered time */}
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 8,
-          marginBottom: 10,
+          marginBottom: 12,
         }}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
-          <QaAliasChip
-            alias={question.askerAlias}
-            isOwn={question.isOwnQuestion}
-          />
+          <QaAliasChip alias={question.askerAlias} isOwn={question.isOwnQuestion} />
         </View>
-        {answeredTs ? (
-          <Text
-            variant="regular"
-            style={{
-              fontSize: 11,
-              color: "#9CA3AF",
-              includeFontPadding: false,
-              lineHeight: 14,
-            }}
-          >
-            {formatRelativeTimeShort(answeredTs)}
-          </Text>
-        ) : null}
+        {answeredTs && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Icon name="calendar" size={11} color="#94A3B8" />
+            <Text variant="regular" style={{ fontSize: 11, color: "#94A3B8" }}>
+              {formatDateDMY(answeredTs)}
+            </Text>
+          </View>
+        )}
       </View>
 
-      {/* Body — 3 lines max with ellipsis */}
       <Text
         variant="semibold"
         numberOfLines={3}
         style={{
-          fontSize: 14.5,
+          fontSize: 15,
           color: "#0F172A",
-          lineHeight: 20,
+          lineHeight: 22,
           includeFontPadding: false,
         }}
       >
         {question.body}
       </Text>
 
-      {/* Scholar attribution */}
       {scholar ? (
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: 6,
-            marginTop: 12,
-            paddingTop: 10,
+            gap: 8,
+            marginTop: 16,
+            paddingTop: 14,
             borderTopWidth: 1,
-            borderTopColor: "#F5F7F6",
+            borderTopColor: "#F8FAFC",
           }}
         >
-          <Icon name="award" size={12} color="#047857" />
+          <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "#ECFDF5", alignItems: "center", justifyContent: "center" }}>
+            <Icon name="award" size={12} color="#047857" />
+          </View>
           <Text
             variant="medium"
             numberOfLines={1}
-            style={{
-              fontSize: 12,
-              color: "#374151",
-              includeFontPadding: false,
-              lineHeight: 15,
-              flex: 1,
-            }}
+            style={{ fontSize: 12.5, color: "#334155", flex: 1 }}
           >
-            {scholar.name}
+            Answered by {scholar.name}
           </Text>
-          <Icon name="chevron-right" size={14} color="#CBD5E1" />
+          <Icon name="chevron-right" size={16} color="#CBD5E1" />
         </View>
       ) : null}
     </TouchableOpacity>
