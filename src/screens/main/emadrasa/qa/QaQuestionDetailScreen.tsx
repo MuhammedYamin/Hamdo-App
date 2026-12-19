@@ -66,9 +66,20 @@ const QaQuestionDetailScreen = () => {
     navigation.goBack();
   }, [navigation]);
 
-  const handleAnswerPress = useCallback(() => {
+  const handleAnswerPress = useCallback(async () => {
     if (!question) return;
-    // No longer claim here. Just navigate. The composer will handle the claim.
+    // 1. Instant UI check (prevents opening composer if we already know it's claimed)
+    if (question.status === "CLAIMED" && !claimedByMe) {
+      setAlert({
+        icon: "lock",
+        title: "Another scholar is answering",
+        body: "This question is currently being answered by someone else. Please choose a different question.",
+        confirmLabel: "OK",
+        destructive: true,
+      });
+      return;
+    }
+    // 2. Navigate to composer
     navigation.navigate("QaAnswerComposer", {
       questionId: question.id,
       claimedByMe: claimedByMe || false

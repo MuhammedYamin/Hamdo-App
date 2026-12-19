@@ -80,11 +80,15 @@ const QaAnswerComposerScreen = () => {
       } catch (err) {
         if (err instanceof ApiError && err.code === "QUESTION_NOT_OPEN") {
           setAlert({
-            icon: "alert-triangle",
-            title: "Already claimed",
-            body: "Another scholar started answering this question.",
+            icon: "lock",
+            title: "Another scholar is answering",
+            body: "This question is already being answered by someone else. Please choose a different question from the queue.",
             confirmLabel: "Back to Queue",
-            onConfirm: () => { setAlert(null); navigation.goBack(); }
+            destructive: true,
+            onConfirm: () => {
+              setAlert(null);
+              navigation.goBack();
+            },
           });
         }
       } finally {
