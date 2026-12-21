@@ -3,8 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "waydroid": "./scripts/waydroid-rn.sh",
-    "android": "npx react-native run-android",
+    "waydroid": "bash scripts/waydroid-dev.sh",
     "log": "react-native log-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",

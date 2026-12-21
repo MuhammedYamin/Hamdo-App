@@ -143,7 +143,6 @@ function AppContent() {
   const { status } = useAuth();
   useNotificationNavigation();
   useForegroundPrayerNotifications();
-
   const isAuthenticated = status === 'authenticated';
 
   return (
